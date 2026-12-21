@@ -1,0 +1,16 @@
+{
+  "name": "cppgram",
+  "version-semver": "2.0.0",
+  "description": "Native C++20 Telegram Bot API and MTProto library",
+  "license": null,
+  "dependencies": [
+    "boost-asio",
+    "boost-beast",
+    { "name": "libsodium", "version>=": "1.0.18" },
+    "nlohmann-json",
+    "sqlite3",
+    "zlib",
+    { "name": "curl", "default-features": false, "features": ["mbedtls"] },
+    { "name": "mbedtls", "version>=": "3.6.0" }
+  ]
+}

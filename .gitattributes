@@ -1,0 +1,28 @@
+* text eol=lf
+
+# Exclude the tgbot-cpp archive from `git archive` source distributions.
+# The archive is preserved in git history for provenance but is not part of the
+# distributed source tarball (see archive/tgbot-inherited/ARCHIVE_NOTICE.md).
+archive/tgbot-inherited/ export-ignore
+
+# Preserve upstream copyright formatting
+LICENSES/dependencies/libsodium-dev-copyright.txt -whitespace
+
+# Historical upstream reference material
+reference/tgbot-cpp-upstream/ export-ignore
+
+# Historical development evidence is retained in the repository
+# but excluded from current-source distributions.
+/FINAL_*.md export-ignore
+/docs/historical export-ignore
+/docs/historical/** export-ignore
+/reports/evidence export-ignore
+/reports/evidence/** export-ignore
+/reports/final-1.0.0 export-ignore
+/reports/final-1.0.0/** export-ignore
+/reports/superseded export-ignore
+/reports/superseded/** export-ignore
+/reports/next-update export-ignore
+/reports/next-update/** export-ignore
+/reports/github-ci export-ignore
+/reports/github-ci/** export-ignore

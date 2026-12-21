@@ -1,0 +1,47 @@
+WTelegramClient
+
+Copyright (c) 2021-2026 Olivier Marcoux
+
+Licensed under the MIT License.
+See LICENSES/CPPGRAM-MIT.txt for the MIT licence text (same licence, different copyright holder).
+
+Source: https://github.com/wiz0u/WTelegramClient
+File used for comparison: src/TL.MTProto.cs
+
+Material from WTelegramClient used in CppGram:
+
+  schema/mtproto_legacy_auth.tl
+    Three declarations: p_q_inner_data#83c95aec, p_q_inner_data_temp#3c6a84d4, server_DH_params_fail#79cb045d.
+    WTelegramClient's src/TL.MTProto.cs defines the same three MTProto handshake messages (as C# classes
+    PQInnerData/PQInnerDataTemp/ServerDHParamsFail) with the identical constructor IDs and an identical field
+    list, order and types, confirmed against CppGram's existing declarations field for field on 2026-12-16.
+    These were previously sourced from TDLib v1.0.0 (BSL-1.0); see
+    docs/independence/TDLIB_HISTORICAL_AUTH_SOURCE.md for that superseded record and
+    docs/independence/CURRENT_LICENSE_SCOPE.md, "2026-12-16 investigation", for the full reasoning, including the
+    limits of what this comparison does and does not establish.
+
+The Phase 15 source kit bundles only the legacy authorization entries.
+Earlier configuration and comparison inputs are excluded.
+
+--- Upstream license (unaltered bytes) ---
+﻿MIT License
+
+Copyright (c) 2021-2024 Olivier Marcoux
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

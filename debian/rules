@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+# Skeleton. Not built in the implementation phase (see docs/distribution/DISTRIBUTION.md, section 4).
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DCPPGRAM_BUILD_FULL=ON -DENABLE_TESTS=OFF -DCMAKE_BUILD_TYPE=Release

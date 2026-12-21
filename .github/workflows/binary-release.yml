@@ -1,0 +1,54 @@
+# Manual only. Builds binary archives as workflow artifacts. It never creates a tag, a release or a package publication.
+# Not executed in the implementation phase (VALIDATION_PENDING.md, V-PKG-4).
+name: binary-archives
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (no OpenSSL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libboost-dev nlohmann-json3-dev \
+            libsodium-dev zlib1g-dev libsqlite3-dev
+      - name: mbedTLS and libcurl on mbedTLS
+        env:
+          MBEDTLS_SHA256: ${{ vars.CPPGRAM_MBEDTLS_SHA256 }}
+          CURL_SHA256: ${{ vars.CPPGRAM_CURL_SHA256 }}
+        run: tools/deps/build_mbedtls_curl.sh "$RUNNER_TEMP/cppgram-deps"
+      - name: Configure, build, package
+        env:
+          CMAKE_PREFIX_PATH: ${{ runner.temp }}/cppgram-deps
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCPPGRAM_PACKAGING=ON -DENABLE_TESTS=OFF
+          cmake --build build
+          cd build && cpack -G TGZ
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cppgram-linux-x86_64
+          path: build/*.tar.gz
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure, build, package (vcpkg manifest)
+        env:
+          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
+        run: |
+          cmake --preset windows-msvc-release -DCPPGRAM_PACKAGING=ON -DENABLE_TESTS=OFF
+          cmake --build --preset windows-msvc-release
+          cd build/windows-msvc-release && cpack -C Release -G ZIP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cppgram-windows-x64
+          path: build/windows-msvc-release/*.zip

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run from a private terminal. Nothing is written to the project except build files.
+set +x
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root="$PWD"
+build="${BUILD_DIR:-build/phase9}"
+cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON -DBUILD_LIVE_TESTS=ON
+cmake --build "$build" --target cppgram_live_tests --parallel "${JOBS:-2}"
+bin="$(realpath "$build/cppgram_live_tests")"
+bash tools/check_live_tests_offline.sh "$bin"
+if [[ "${1:-}" == --offline ]]; then exit 0; fi
+if [[ $# != 0 ]]; then echo "usage: bash tools/validate_live.sh [--offline]" >&2; exit 2; fi
+command -v timeout >/dev/null
+work=$(mktemp -d)
+trap 'cd "$root"; rm -rf -- "$work"' EXIT
+cd "$work"
+export TG_LIVE_DIR="$PWD" TG_DEBUG=0 TG_DC=2
+read -rsp 'API ID: ' TG_API_ID
+echo
+read -rsp 'API hash: ' TG_API_HASH
+echo
+read -rsp 'Bot token: ' TG_BOT_TOKEN
+echo
+if [[ ! "$TG_API_ID" =~ ^[1-9][0-9]*$ || ! "$TG_API_HASH" =~ ^[[:xdigit:]]{32}$ || ! "$TG_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
+    echo "Invalid credential format. Check your local inputs." >&2
+    exit 2
+fi
+CPPGRAM_SESSION_PASSPHRASE=$(python3 -c 'import secrets;print(secrets.token_hex(32))')
+export CPPGRAM_SESSION_PASSPHRASE TG_API_ID TG_API_HASH TG_BOT_TOKEN
+unset CPPGRAM_PRIVATE_CODE
+for test in session_restore reconnect; do
+    echo "Checking $test"
+    timeout -k 5s 180s "$bin" "$test"
+done
+echo "Private chat test: the bot sends a text and a 4 KiB file, edits the text and removes both."
+echo "Your command stays in chat. If interrupted, inspect the chat for leftovers."
+CPPGRAM_PRIVATE_CODE=$(python3 -c 'import secrets;print(secrets.token_hex(12))')
+export CPPGRAM_PRIVATE_CODE
+timeout -k 5s 300s "$bin" private_roundtrip
+echo "LIVE VALIDATION PASS"

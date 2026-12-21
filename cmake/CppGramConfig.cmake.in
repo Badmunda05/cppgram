@@ -1,0 +1,125 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# Prefer CMake dependency targets for static CURL installations.
+if(NOT DEFINED CURL_USE_CMAKECONFIG)
+    set(CURL_USE_CMAKECONFIG ON)
+endif()
+if(NOT DEFINED CURL_USE_PKGCONFIG)
+    set(CURL_USE_PKGCONFIG OFF)
+endif()
+
+# Which components the installed package provides. Set when the package was configured.
+set(CppGram_BUILD_FULL @CPPGRAM_BUILD_FULL@)
+set(CppGram_BUILD_MTPROTO @CPPGRAM_BUILD_MTPROTO@)
+set(CppGram_BUILD_BOTAPI105 @CPPGRAM_BUILD_BOTAPI105@)
+set(CppGram_BUILD_BOTAPI105_WEBHOOK @CPPGRAM_BUILD_BOTAPI105_WEBHOOK@)
+# CPPGRAM_BUILD_BOTAPI was removed in public-api-modernization; kept as FALSE for downstream compat.
+set(CppGram_BUILD_BOTAPI FALSE)
+
+# find_package(CppGram COMPONENTS ...) must fail when a requested component was not installed. Valid names: full,
+# botapi, mtproto and core (core is part of botapi and mtproto). Missing components make the package not found; with
+# REQUIRED that is a configure error.
+set(_cppgram_missing_components "")
+foreach(_cppgram_comp IN LISTS CppGram_FIND_COMPONENTS)
+    if(_cppgram_comp STREQUAL "full")
+        if(NOT CppGram_BUILD_FULL)
+            list(APPEND _cppgram_missing_components full)
+        endif()
+    elseif(_cppgram_comp STREQUAL "botapi")
+        # Legacy component name — map to botapi105 so existing consumers don't hard-fail.
+        if(NOT CppGram_BUILD_BOTAPI105)
+            list(APPEND _cppgram_missing_components botapi)
+        endif()
+    elseif(_cppgram_comp STREQUAL "mtproto")
+        if(NOT (CppGram_BUILD_FULL OR CppGram_BUILD_MTPROTO))
+            list(APPEND _cppgram_missing_components mtproto)
+        endif()
+    elseif(_cppgram_comp STREQUAL "bot")
+        # Stable public-API-modernization alias for botapi105.
+        if(NOT CppGram_BUILD_BOTAPI105)
+            list(APPEND _cppgram_missing_components bot)
+        endif()
+    elseif(_cppgram_comp STREQUAL "botapi105")
+        if(NOT CppGram_BUILD_BOTAPI105)
+            list(APPEND _cppgram_missing_components botapi105)
+        endif()
+    elseif(_cppgram_comp STREQUAL "botapi105_webhook")
+        if(NOT CppGram_BUILD_BOTAPI105_WEBHOOK)
+            list(APPEND _cppgram_missing_components botapi105_webhook)
+        endif()
+    elseif(_cppgram_comp STREQUAL "core")
+        if(NOT CppGram_BUILD_MTPROTO)
+            list(APPEND _cppgram_missing_components core)
+        endif()
+    else()
+        list(APPEND _cppgram_missing_components "${_cppgram_comp}")
+    endif()
+endforeach()
+if(_cppgram_missing_components)
+    set(CppGram_FOUND FALSE)
+    set(CppGram_NOT_FOUND_MESSAGE
+        "CppGram: requested components not installed in this package: ${_cppgram_missing_components}")
+    return()
+endif()
+
+find_dependency(Threads)
+find_dependency(nlohmann_json 3.7.3)
+
+if(CppGram_BUILD_BOTAPI105)
+    find_dependency(CURL 7.58.0)
+endif()
+
+set(CppGram_WEBHOOK_POSIX "@CPPGRAM_WEBHOOK_POSIX@")
+if(CppGram_BUILD_BOTAPI105_WEBHOOK AND NOT CppGram_WEBHOOK_POSIX)
+    find_dependency(Boost 1.70)
+endif()
+
+# CPPGRAM_BUILD_BOTAPI was removed; Boost/CURL for the old botapi layer are no longer required.
+# botapi105 uses CURL (found above under CppGram_BUILD_BOTAPI105); no Boost dependency.
+if(CppGram_BUILD_FULL)
+    find_dependency(CURL 7.58.0)
+endif()
+
+if(CppGram_BUILD_FULL OR CppGram_BUILD_MTPROTO)
+    find_dependency(ZLIB)
+    # mbedTLS, libsodium and SQLite are private implementation dependencies of the MTProto engine. A static-library consumer
+    # still needs their link lines, because CMake propagates private link dependencies of static libraries.
+    find_dependency(MbedTLS 3.6.0 CONFIG)
+    include("${CMAKE_CURRENT_LIST_DIR}/CppGramDependencies.cmake")
+    cppgram_find_sodium()
+    cppgram_find_sqlite()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/CppGramTargets.cmake")
+
+# Stable public target names for installed consumers.
+foreach(_component IN ITEMS core mtproto botapi105 botapi105_webhook)
+    if(TARGET cppgram::cppgram_${_component} AND NOT TARGET cppgram::${_component})
+        add_library(cppgram::${_component} INTERFACE IMPORTED)
+        set_property(TARGET cppgram::${_component} PROPERTY
+            INTERFACE_LINK_LIBRARIES cppgram::cppgram_${_component})
+    endif()
+endforeach()
+
+if(TARGET cppgram::botapi105 AND NOT TARGET cppgram::bot)
+    add_library(cppgram::bot INTERFACE IMPORTED)
+    set_property(TARGET cppgram::bot PROPERTY
+        INTERFACE_LINK_LIBRARIES cppgram::botapi105)
+endif()
+
+
+set(CppGram_full_FOUND ${CppGram_BUILD_FULL})
+set(CppGram_bot_FOUND ${CppGram_BUILD_BOTAPI105})
+set(CppGram_botapi_FOUND ${CppGram_BUILD_BOTAPI105})
+set(CppGram_botapi105_FOUND ${CppGram_BUILD_BOTAPI105})
+set(CppGram_botapi105_webhook_FOUND ${CppGram_BUILD_BOTAPI105_WEBHOOK})
+set(CppGram_core_FOUND ${CppGram_BUILD_MTPROTO})
+
+set(CppGram_mtproto_FOUND FALSE)
+if(CppGram_BUILD_FULL OR CppGram_BUILD_MTPROTO)
+    set(CppGram_mtproto_FOUND TRUE)
+endif()
+
+check_required_components(CppGram)

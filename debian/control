@@ -1,0 +1,18 @@
+Source: cppgram
+Section: libdevel
+Priority: optional
+Maintainer: CppGram contributors <noreply@example.invalid>
+Build-Depends: debhelper-compat (= 13), cmake (>= 3.20), ninja-build, pkg-config,
+ libboost-dev (>= 1.65.1), nlohmann-json3-dev, libsodium-dev (>= 1.0.18), zlib1g-dev, libsqlite3-dev,
+ libmbedtls-dev (>= 3.6.0)
+ # libcurl on mbedTLS: no packaged build yet (docs/distribution/DISTRIBUTION.md, section 4). Add it here once it exists.
+Standards-Version: 4.7.0
+Homepage: https://github.com/Badmunda05/cppgram
+Rules-Requires-Root: no
+
+Package: libcppgram-dev
+Architecture: any
+Depends: ${misc:Depends}, libboost-dev (>= 1.65.1), nlohmann-json3-dev, libsodium-dev (>= 1.0.18), zlib1g-dev, libsqlite3-dev
+Description: Telegram Bot API and MTProto client library for C++20 (development files)
+ CppGram is a C++20 library for the Telegram Bot API and MTProto. This package holds the headers and CMake package files.
+ NOTE: this control file is a skeleton and is not a release artifact. libcurl on mbedTLS is a blocker (DISTRIBUTION.md).

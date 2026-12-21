@@ -1,0 +1,20 @@
+# CppGram API documentation configuration.
+# Only settings that differ from Doxygen's built-in defaults are listed.
+# Run `doxygen -g` to see the full default set.
+
+PROJECT_NAME        = cppgram
+# CMake (BUILD_DOCUMENTATION=ON) overrides this to point into the build tree.
+OUTPUT_DIRECTORY    = doc
+
+INPUT               = include
+INCLUDE_PATH        = include
+FILE_PATTERNS       = *.h *.hh *.hxx *.hpp *.h++
+RECURSIVE           = YES
+
+EXTRACT_ALL         = YES
+SOURCE_BROWSER      = YES
+
+GENERATE_LATEX      = NO
+GENERATE_TREEVIEW   = YES
+HTML_TIMESTAMP      = YES
+HAVE_DOT            = NO

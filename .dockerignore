@@ -1,0 +1,50 @@
+# Build outputs and caches
+build/
+build-*/
+out/
+**/CMakeFiles/
+**/*.o
+**/*.a
+**/*.so
+**/*.so.*
+**/*.dylib
+**/*.dll
+**/*.exe
+.ccache/
+ccache/
+*.log
+*.tmp
+
+# Version control and tooling state
+.git/
+.github/
+.gitignore
+.gitattributes
+.vscode/
+.idea/
+.cache/
+CMakeUserPresets.json
+
+# Credentials, sessions and local settings: never belong in an image
+.env
+.env.*
+*.env
+*.session
+*.session-journal
+*.sqlite
+*.sqlite3
+*.db
+**/session*.bin
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+secrets/
+credentials*.json
+live_tests/**/config*.json
+
+# Reference material and reports that are not needed to build
+reference/
+reports/
+outputs/
+scratchpad/

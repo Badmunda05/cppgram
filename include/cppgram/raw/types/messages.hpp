@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: MIT
+// CppGram raw API — messages namespace types.
+//
+// Using-declarations for every messages_* / messages[A-Z]* type struct from
+// cppgram::mtproto::tl::types into cppgram::raw::messages::types.
+// Source of truth: include/cppgram/mtproto/schema/api.h (TL generator output).
+#pragma once
+#include <cppgram/mtproto/schema/api.h>
+
+namespace cppgram::raw::messages::types {
+    using ::cppgram::mtproto::tl::types::messages_affectedFoundMessages;
+    using ::cppgram::mtproto::tl::types::messages_affectedHistory;
+    using ::cppgram::mtproto::tl::types::messages_affectedMessages;
+    using ::cppgram::mtproto::tl::types::messages_allStickers;
+    using ::cppgram::mtproto::tl::types::messages_allStickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_archivedStickers;
+    using ::cppgram::mtproto::tl::types::messages_availableEffects;
+    using ::cppgram::mtproto::tl::types::messages_availableEffectsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_availableReactions;
+    using ::cppgram::mtproto::tl::types::messages_availableReactionsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_botApp;
+    using ::cppgram::mtproto::tl::types::messages_botCallbackAnswer;
+    using ::cppgram::mtproto::tl::types::messages_botPreparedInlineMessage;
+    using ::cppgram::mtproto::tl::types::messages_botResults;
+    using ::cppgram::mtproto::tl::types::messages_botWidgetQueryAnswer;
+    using ::cppgram::mtproto::tl::types::messages_channelMessages;
+    using ::cppgram::mtproto::tl::types::messages_chatAdminsWithInvites;
+    using ::cppgram::mtproto::tl::types::messages_chatFull;
+    using ::cppgram::mtproto::tl::types::messages_chatInviteImporters;
+    using ::cppgram::mtproto::tl::types::messages_chatInviteJoinResultOk;
+    using ::cppgram::mtproto::tl::types::messages_chatInviteJoinResultWebView;
+    using ::cppgram::mtproto::tl::types::messages_chats;
+    using ::cppgram::mtproto::tl::types::messages_chatsSlice;
+    using ::cppgram::mtproto::tl::types::messages_checkedHistoryImportPeer;
+    using ::cppgram::mtproto::tl::types::messages_composedMessageWithAI;
+    using ::cppgram::mtproto::tl::types::messages_composedRichMessageWithAI;
+    using ::cppgram::mtproto::tl::types::messages_dhConfig;
+    using ::cppgram::mtproto::tl::types::messages_dhConfigNotModified;
+    using ::cppgram::mtproto::tl::types::messages_dialogFilters;
+    using ::cppgram::mtproto::tl::types::messages_dialogs;
+    using ::cppgram::mtproto::tl::types::messages_dialogsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_dialogsSlice;
+    using ::cppgram::mtproto::tl::types::messages_discussionMessage;
+    using ::cppgram::mtproto::tl::types::messages_emojiGameDiceInfo;
+    using ::cppgram::mtproto::tl::types::messages_emojiGameOutcome;
+    using ::cppgram::mtproto::tl::types::messages_emojiGameUnavailable;
+    using ::cppgram::mtproto::tl::types::messages_emojiGroups;
+    using ::cppgram::mtproto::tl::types::messages_emojiGroupsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_exportedChatInvite;
+    using ::cppgram::mtproto::tl::types::messages_exportedChatInviteReplaced;
+    using ::cppgram::mtproto::tl::types::messages_exportedChatInvites;
+    using ::cppgram::mtproto::tl::types::messages_favedStickers;
+    using ::cppgram::mtproto::tl::types::messages_favedStickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_featuredStickers;
+    using ::cppgram::mtproto::tl::types::messages_featuredStickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_forumTopics;
+    using ::cppgram::mtproto::tl::types::messages_foundStickerSets;
+    using ::cppgram::mtproto::tl::types::messages_foundStickerSetsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_foundStickers;
+    using ::cppgram::mtproto::tl::types::messages_foundStickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_highScores;
+    using ::cppgram::mtproto::tl::types::messages_historyImport;
+    using ::cppgram::mtproto::tl::types::messages_historyImportParsed;
+    using ::cppgram::mtproto::tl::types::messages_inactiveChats;
+    using ::cppgram::mtproto::tl::types::messages_invitedUsers;
+    using ::cppgram::mtproto::tl::types::messages_messageEditData;
+    using ::cppgram::mtproto::tl::types::messages_messageReactionsList;
+    using ::cppgram::mtproto::tl::types::messages_messageViews;
+    using ::cppgram::mtproto::tl::types::messages_messages;
+    using ::cppgram::mtproto::tl::types::messages_messagesNotModified;
+    using ::cppgram::mtproto::tl::types::messages_messagesSlice;
+    using ::cppgram::mtproto::tl::types::messages_myStickers;
+    using ::cppgram::mtproto::tl::types::messages_peerDialogs;
+    using ::cppgram::mtproto::tl::types::messages_peerSettings;
+    using ::cppgram::mtproto::tl::types::messages_preparedInlineMessage;
+    using ::cppgram::mtproto::tl::types::messages_quickReplies;
+    using ::cppgram::mtproto::tl::types::messages_quickRepliesNotModified;
+    using ::cppgram::mtproto::tl::types::messages_reactions;
+    using ::cppgram::mtproto::tl::types::messages_reactionsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_recentStickers;
+    using ::cppgram::mtproto::tl::types::messages_recentStickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_savedDialogs;
+    using ::cppgram::mtproto::tl::types::messages_savedDialogsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_savedDialogsSlice;
+    using ::cppgram::mtproto::tl::types::messages_savedGifs;
+    using ::cppgram::mtproto::tl::types::messages_savedGifsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_savedReactionTags;
+    using ::cppgram::mtproto::tl::types::messages_savedReactionTagsNotModified;
+    using ::cppgram::mtproto::tl::types::messages_searchCounter;
+    using ::cppgram::mtproto::tl::types::messages_searchResultsCalendar;
+    using ::cppgram::mtproto::tl::types::messages_searchResultsPositions;
+    using ::cppgram::mtproto::tl::types::messages_sentEncryptedFile;
+    using ::cppgram::mtproto::tl::types::messages_sentEncryptedMessage;
+    using ::cppgram::mtproto::tl::types::messages_sponsoredMessages;
+    using ::cppgram::mtproto::tl::types::messages_sponsoredMessagesEmpty;
+    using ::cppgram::mtproto::tl::types::messages_stickerSet;
+    using ::cppgram::mtproto::tl::types::messages_stickerSetInstallResultArchive;
+    using ::cppgram::mtproto::tl::types::messages_stickerSetInstallResultSuccess;
+    using ::cppgram::mtproto::tl::types::messages_stickerSetNotModified;
+    using ::cppgram::mtproto::tl::types::messages_stickers;
+    using ::cppgram::mtproto::tl::types::messages_stickersNotModified;
+    using ::cppgram::mtproto::tl::types::messages_transcribedAudio;
+    using ::cppgram::mtproto::tl::types::messages_translateResult;
+    using ::cppgram::mtproto::tl::types::messages_translatedRichMessage;
+    using ::cppgram::mtproto::tl::types::messages_votesList;
+    using ::cppgram::mtproto::tl::types::messages_webPage;
+    using ::cppgram::mtproto::tl::types::messages_webPagePreview;
+    using ::cppgram::mtproto::tl::types::messages_widgetPublicData;
+    using ::cppgram::mtproto::tl::types::messages_widgetPublicDataNotModified;
+
+} // namespace cppgram::raw::messages::types

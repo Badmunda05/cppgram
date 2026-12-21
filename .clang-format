@@ -1,0 +1,39 @@
+# CppGram formatting rules.
+# Written for this project; the checked files are listed in tools/format_allowlist.txt.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+
+# Layout
+ColumnLimit: 120
+IndentWidth: 4
+AccessModifierOffset: -4
+PointerAlignment: Left
+NamespaceIndentation: None
+FixNamespaceComments: true
+ReflowComments: false
+
+# Wrapping
+AlignAfterOpenBracket: Align
+AlignOperands: DontAlign
+AlignTrailingComments: false
+BreakBeforeBinaryOperators: All
+BreakConstructorInitializers: BeforeComma
+BreakBeforeBraces: Attach
+
+# Short constructs stay on their own lines
+AllowShortFunctionsOnASingleLine: None
+AllowShortLambdasOnASingleLine: None
+AllowShortBlocksOnASingleLine: Empty
+
+# Templates and braces
+AlwaysBreakTemplateDeclarations: Yes
+SpaceAfterTemplateKeyword: false
+IndentRequiresClause: false
+Cpp11BracedListStyle: false
+SpaceBeforeCpp11BracedList: true
+SpaceInEmptyBlock: true
+
+# Preprocessor
+IndentPPDirectives: AfterHash
+PPIndentWidth: 4

@@ -1,0 +1,61 @@
+# CppGram 2.0.0
+
+CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP requests, long polling and webhooks. Use the MTProto client for native sessions, updates and file transfers.
+
+| Interface | CMake target | Where to start |
+|---|---|---|
+| Bot API 10.5 | `cppgram::botapi105` | [Echo bot](examples/botapi105/echobot/main.cpp) |
+| Webhooks | `cppgram::botapi105_webhook` | [Webhook example](examples/botapi105/echobot-webhook-server/main.cpp) |
+| Full client, MTProto Layer 233 | `cppgram::cppgram` | [Client options](examples/minimal_api/minimal_api.cpp) |
+| Standalone MTProto | `cppgram::mtproto` | [Session storage](guides/SESSIONS.md) |
+
+The targets available to a consumer depend on the selected CMake options. See the [migration guide](docs/release/MIGRATION-FROM-1.0.md) before upgrading from 1.x.
+
+## Build on Linux or WSL
+
+Use a writable source directory, a C++20 compiler, CMake 3.16 or newer, Python 3.8 or newer and pkg-config. Install development packages for libcurl, nlohmann/json, libsodium and SQLite. The full client also needs zlib and Mbed TLS 3.6.x with its CMake configuration. Install GoogleTest to run tests.
+
+The first configure downloads two hash-pinned schema inputs. For an offline build, prepare the [schema cache](schema/README.md) first. No Telegram account is needed to compile or run the offline tests.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel \
+  -DCPPGRAM_BUILD_FULL=ON -DCPPGRAM_BUILD_BOTAPI105=ON \
+  -DCPPGRAM_BUILD_BOTAPI105_WEBHOOK=ON -DCPPGRAM_WEBHOOK_POSIX=ON \
+  -DENABLE_TESTS=ON
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+On memory-constrained machines use `--parallel 1`. To build the standalone MTProto target as well, set `-DCPPGRAM_BUILD_MTPROTO=ON`. The alternative Boost webhook listener requires Boost headers.
+
+## Use CppGram in a CMake project
+
+Install the build into a local prefix.
+
+```bash
+cmake --install build --prefix "$HOME/.local/cppgram"
+```
+
+Pass `-DCMAKE_PREFIX_PATH="$HOME/.local/cppgram"` when configuring the consuming project. To link an existing executable named `my_bot`, add these lines after its `add_executable` call.
+
+```cmake
+find_package(CppGram 2.0 CONFIG REQUIRED COMPONENTS botapi105)
+target_link_libraries(my_bot PRIVATE cppgram::botapi105)
+```
+
+See the [consumer examples](examples/consumer) and [Bot API examples](examples/botapi105) for complete projects.
+
+## Test a real Telegram connection
+
+The [live checks](docs/release/LIVE-VALIDATION.md) use a test bot, create temporary sessions and send messages only during the opt-in private chat test. Run them separately from CI. Never commit a token, API hash, session or private chat transcript. See the [security policy](SECURITY.md) for reporting issues.
+
+## Documentation
+
+- [Release notes](RELEASE_NOTES.md) and [known limitations](KNOWN_LIMITATIONS.md)
+- [Authentication](guides/AUTHENTICATION.md) and [session encryption](guides/SESSION_ENCRYPTION.md)
+- [Event filters](docs/advanced/EVENTS_FILTERS.md), [pagination](docs/advanced/PAGINATION.md) and [streaming](docs/advanced/STREAMING.md)
+- [Source packaging](HOW_TO_RELEASE.md) and [schema verification](schema/README.md)
+
+## Licensing
+
+Original CppGram code is available under the [MIT License](LICENSE). Third-party materials retain their own terms. Read [NOTICE](NOTICE), the [dependency list](LICENSES/THIRD-PARTY-DEPENDENCIES.md) and the [distribution review](docs/independence/CURRENT_LICENSE_SCOPE.md) before redistributing generated headers, a populated checkout or binaries.

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+// Generated test public key only; private key is discarded.
+inline constexpr auto test_spki=R"PEM(-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxUoy7lSpeVyF+tnX7pVr
+2B2qKfJFMQpZqmI2g6TDLwfG96ZopH276cQIiP2j4JvIMSZmF23Ogq37hAdA8Eq7
+MXKS035KdnzEwVRt7p99Kxm/eh9mJ2HAwGDlbStaESfUyEZ1p9mAjNf3LqtNQ3Mf
+FxMiXWtAqSJ3qyhWhLb8JQpZtKiKpe73AfBLDMSwUUIwt4Ywu8QR7qc4+RtETNIV
+TXvQrTk92/7w0oUIZYTpoewc1Lk9J39Dwrkuiga8JXIa1Gkn5tYe8uZQZLYHKw6X
+t76hr9DK6KhDdTvWntp+T5MgBGfpcU3YlimgMJp8IGxB260GhEy/astgUrRGsEta
+wQIDAQAB
+-----END PUBLIC KEY-----
+)PEM";
+inline constexpr auto test_pkcs1=R"PEM(-----BEGIN RSA PUBLIC KEY-----
+MIIBCgKCAQEAxUoy7lSpeVyF+tnX7pVr2B2qKfJFMQpZqmI2g6TDLwfG96ZopH27
+6cQIiP2j4JvIMSZmF23Ogq37hAdA8Eq7MXKS035KdnzEwVRt7p99Kxm/eh9mJ2HA
+wGDlbStaESfUyEZ1p9mAjNf3LqtNQ3MfFxMiXWtAqSJ3qyhWhLb8JQpZtKiKpe73
+AfBLDMSwUUIwt4Ywu8QR7qc4+RtETNIVTXvQrTk92/7w0oUIZYTpoewc1Lk9J39D
+wrkuiga8JXIa1Gkn5tYe8uZQZLYHKw6Xt76hr9DK6KhDdTvWntp+T5MgBGfpcU3Y
+limgMJp8IGxB260GhEy/astgUrRGsEtawQIDAQAB
+-----END RSA PUBLIC KEY-----
+)PEM";

@@ -1,0 +1,103 @@
+CMakeCache.txt
+CMakeFiles
+CMakeSettings.json
+CMakeUserPresets.json
+compile_commands.json
+install_manifest.txt
+*.cbp
+*.a
+*.so
+*.lnk
+.sw
+doc/
+Thumbs.db
+cppgram_bot_test
+.idea/
+cmake-build-*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ci-tools/
+.venv/
+
+# Visual Studio
+.vs/
+.vscode/
+build/
+out/
+/env
+
+# MacOS dependecies
+.DS_Store
+
+.env
+*.env
+.env.*
+!.env.example
+.env.bak
+*.session
+*.session-journal
+*.pyc
+bot_workspace/
+*.bak
+build-san/
+build-tsan/
+build-fuzz/
+
+# Local build outputs and release bundles, never source.
+dist/
+
+# Private development and release validation
+/local_tests/
+/third_party/
+/backups/
+/build-*/
+/cmake-build-*/
+
+# Private sessions and credentials
+*.session*
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.pem
+*.key
+*.log
+*.part
+*.part.meta
+
+# Release archives
+*.zip
+*.tar.gz
+*.tgz
+# Additional private development files
+/ntgcalls_api.txt
+/PROGRESS.txt
+*.sqlite3-wal
+*.sqlite3-shm
+*.so.*
+*.o
+*.obj
+*.exe
+
+# Generated locally by prepare_schema.py
+/schema/layer233_extra.tl
+/schema/mtproto_config.tl
+/include/cppgram/mtproto/schema/api.h
+/src/mtproto/schema/api_impl_*.cpp
+
+# Local validation and installed SDK trees
+/build-host/
+/build-*/
+/install/
+/SHA256SUMS.txt
+!/.env.example
+/cppgram-deps/
+/.cache/

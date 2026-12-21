@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cppgram
+Upstream-Contact: see the repository
+License: MIT for original CppGram contributions
+ Original CppGram code in this revision is MIT. Third-party material retains its applicable terms; see NOTICE and LICENSES.
+ The current Bot API implementation is in botapi105.
+ Local schema generation uses external downloads. Review generated outputs before distribution.
+ See NOTICE and LICENSES for attribution.
+ Debian packaging compliance review remains pending.

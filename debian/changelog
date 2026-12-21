@@ -1,0 +1,5 @@
+cppgram (2.0.0-1) UNRELEASED; urgency=medium
+
+  * Packaging skeleton for the independent implementation branch. Not released.
+
+ -- CppGram contributors <noreply@example.invalid>  Sat, 28 Nov 2026 12:00:00 +0530

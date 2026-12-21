@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "cppgram",
+  "version-semver": "2.0.0",
+  "description": "Telegram Bot API and MTProto client library for C++20",
+  "homepage": "https://github.com/Badmunda05/cppgram",
+  "license": null,
+  "dependencies": [
+    "boost-asio",
+    "boost-beast",
+    {
+      "name": "libsodium",
+      "version>=": "1.0.18"
+    },
+    "nlohmann-json",
+    "sqlite3",
+    "zlib",
+    {
+      "name": "curl",
+      "default-features": false,
+      "features": [ "mbedtls" ]
+    },
+    {
+      "name": "mbedtls",
+      "version>=": "3.6.0"
+    }
+  ],
+  "features": {
+    "tests": {
+      "description": "Build the GoogleTest suite",
+      "dependencies": [ "gtest" ]
+    }
+  },
+  "builtin-baseline": "ba33ef1a2fb3c6519e819cd767bb8fd1677f1323"
+}
