@@ -1,0 +1,37 @@
+name: Publish verified CppGram 2.0.0
+on:
+  push:
+    branches: [release/v2.0.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Badmunda05/cppgram' && github.actor == 'Badmunda05'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release source and archive
+        run: |
+          set -euo pipefail
+          cd assets
+          sha256sum -c cppgram-2.0.0-source.zip.sha256
+          bash ../tools/verify_release.sh cppgram-2.0.0-source.zip
+          unzip -q cppgram-2.0.0-source.zip -d "$RUNNER_TEMP"
+          cd ..
+          sha256sum --quiet -c "$RUNNER_TEMP/cppgram-2.0.0/SHA256SUMS.txt"
+      - name: Tag the source commit and publish the verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: 0d1f1b3300104bedd37f8f68536fee988e122b50
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/Badmunda05/cppgram/commits/main --jq .sha)" = "$SOURCE"
+          sed -E 's@\]\(([^:)]+)\)@](https://github.com/Badmunda05/cppgram/blob/v2.0.0/\1)@g' RELEASE_NOTES.md > "$RUNNER_TEMP/notes.md"
+          gh release create v2.0.0 --target "$SOURCE" --title "CppGram 2.0.0" --notes-file "$RUNNER_TEMP/notes.md" assets/cppgram-2.0.0-source.zip assets/cppgram-2.0.0-source.zip.sha256
+          gh release download v2.0.0 -D "$RUNNER_TEMP/download"
+          cd "$RUNNER_TEMP/download"
+          sha256sum -c cppgram-2.0.0-source.zip.sha256
+          cmp cppgram-2.0.0-source.zip "$GITHUB_WORKSPACE/assets/cppgram-2.0.0-source.zip"
