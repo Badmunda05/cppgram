@@ -53,6 +53,30 @@ find_package(CppGram 2.0 CONFIG REQUIRED COMPONENTS botapi105)
 target_link_libraries(my_bot PRIVATE cppgram::botapi105)
 ```
 
+### Flood waits and proxies
+
+The MTProto client already retries short flood waits subject to the request deadline and attempt limit.
+Adjust `ClientOptions::retry` or use `Client::set_retry_policy`. See [proxy routing](guides/PROXIES.md).
+
+For HTTP Bot API calls, enable bounded retries before constructing the client. Rebuild the library and applications together because the configuration layout has changed.
+
+```cpp
+cppgram::botapi105::ClientConfig config;
+config.token = token;
+config.flood_wait = cppgram::botapi105::FloodWaitPolicy{};
+cppgram::botapi105::Client bot(config);
+```
+
+This allows three total attempts and 60 seconds of cumulative waiting per call. Only an explicit Telegram 429 with a valid `retry_after` can trigger a replay. Network failures propagate to the caller. Leave the policy unset to receive the first error. Long polling manages its own `getUpdates` backoff. Call `request_stop()` to interrupt a wait.
+
+### MTProto shortcuts
+
+Use `send_dice`, `set_slow_mode` and `set_chat_permissions` for common actions. A bot can call `client.send_game(chat, "demo_game")` with its registered short name. User accounts can inspect pending messages with `get_scheduled_messages` and publish selected IDs immediately with `client.send_scheduled_messages(chat, {7, 8})`.
+
+For a method without a wrapper, construct the generated request and pass it to a connected client. For example, `auto dc_config = client.invoke(cppgram::mtproto::tl::functions::help_getConfig{});` returns the typed configuration.
+
+See the [voice engine adapter](examples/ntgcalls_integration_outline.cpp) and [session backend interface](include/cppgram/session_backend.hpp).
+
 See the [consumer examples](examples/consumer) and [Bot API examples](examples/botapi105) for complete projects.
 
 ## Test a real Telegram connection

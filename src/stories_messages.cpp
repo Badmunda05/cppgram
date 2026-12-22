@@ -62,6 +62,15 @@ std::vector<MessageReadParticipant> Client::get_message_read_participants(const 
     return out;
 }
 
+void Client::send_scheduled_messages(const PeerRef& chat, const std::vector<std::int32_t>& message_ids) {
+    if (message_ids.empty()) throw std::invalid_argument("scheduled message IDs are required");
+    require_session();
+    fn::messages_sendScheduledMessages req;
+    req.peer = std::make_shared<tl::InputPeer>(input_peer(chat));
+    req.id = message_ids;
+    call_rpc(req);
+}
+
 void Client::delete_scheduled_messages(const PeerRef& chat, const std::vector<std::int32_t>& message_ids) {
     require_session();
     fn::messages_deleteScheduledMessages req;

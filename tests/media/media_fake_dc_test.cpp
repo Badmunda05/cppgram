@@ -1018,3 +1018,44 @@ TEST(MediaStreamDownload, InvalidChunkSizesRejected) {
     EXPECT_THROW(client.stream_download(ref, 6000), std::invalid_argument);
     EXPECT_THROW(client.stream_download(ref, 2097152), std::invalid_argument);
 }
+
+TEST(MediaSend, GameAndImmediateScheduledDelivery) {
+    FakeDc dc;
+    dc.set_handler([](std::uint32_t id, TlReader& args, TlWriter& out) {
+        if (id == fn::messages_sendMedia::kId) {
+            EXPECT_EQ(args.read_uint32(), 0u);
+            EXPECT_EQ(args.read_uint32(), ty::inputPeerChat::kId);
+            EXPECT_EQ(args.read_int64(), 42);
+            EXPECT_EQ(args.read_uint32(), ty::inputMediaGame::kId);
+            EXPECT_EQ(args.read_uint32(), ty::inputGameShortName::kId);
+            EXPECT_EQ(args.read_uint32(), ty::inputUserSelf::kId);
+            EXPECT_EQ(args.read_string(), "demo_game");
+            EXPECT_TRUE(args.read_string().empty());
+            args.read_int64();
+            EXPECT_EQ(args.remaining(), 0u);
+            ty::updateShortSentMessage sent;
+            sent.id = 11;
+            sent.serialize(out);
+            return true;
+        }
+        if (id == fn::messages_sendScheduledMessages::kId) {
+            EXPECT_EQ(args.read_uint32(), ty::inputPeerChat::kId);
+            EXPECT_EQ(args.read_int64(), 42);
+            EXPECT_EQ(args.read_uint32(), cppgram::mtproto::kVectorId);
+            EXPECT_EQ(args.read_int32(), 2);
+            EXPECT_EQ(args.read_int32(), 7);
+            EXPECT_EQ(args.read_int32(), 8);
+            EXPECT_EQ(args.remaining(), 0u);
+            ty::updatesTooLong{}.serialize(out);
+            return true;
+        }
+        return false;
+    });
+    Client client(options_for(dc, temp_dir_path("game.session")));
+    const cppgram::PeerRef chat{cppgram::PeerKind::Chat, 42};
+    EXPECT_THROW(client.send_game(chat, ""), std::invalid_argument);
+    EXPECT_THROW(client.send_scheduled_messages(chat, {}), std::invalid_argument);
+    client.connect();
+    EXPECT_EQ(client.send_game(chat, "demo_game").id, 11);
+    EXPECT_NO_THROW(client.send_scheduled_messages(chat, {7, 8}));
+}

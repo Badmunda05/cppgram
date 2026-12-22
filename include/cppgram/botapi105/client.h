@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,11 @@ namespace cppgram::botapi105 {
 
 using json = nlohmann::json;
 
+struct FloodWaitPolicy {
+    unsigned max_attempts = 3;  // includes the initial send
+    std::chrono::seconds max_wait{60};  // cumulative sleep budget per call
+};
+
 struct ClientConfig {
     std::string token{};                                          // never logged and never placed in an exception
     std::string api_base = "https://api.telegram.org";
@@ -32,6 +38,8 @@ struct ClientConfig {
     std::chrono::seconds download_timeout{600};
     std::size_t max_response_bytes = std::size_t{16} << 20;
     std::size_t max_download_bytes = std::size_t{2000} << 20;
+    // Enable with FloodWaitPolicy{}. Polling owns getUpdates retries.
+    std::optional<FloodWaitPolicy> flood_wait{};
 };
 
 class Client {

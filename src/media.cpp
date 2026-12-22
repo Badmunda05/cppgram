@@ -215,6 +215,16 @@ Message Client::send_venue(const PeerRef& target, double latitude, double longit
     return send_media(target, std::make_shared<tl::InputMedia>(tl::InputMedia{venue}), "");
 }
 
+Message Client::send_game(const PeerRef& target, const std::string& short_name) {
+    if (short_name.empty()) throw std::invalid_argument("game short name is required");
+    ty::inputGameShortName game;
+    game.bot_id = std::make_shared<tl::InputUser>(tl::InputUser{ty::inputUserSelf{}});
+    game.short_name = short_name;
+    ty::inputMediaGame media;
+    media.id = std::make_shared<tl::InputGame>(tl::InputGame{game});
+    return send_media(target, std::make_shared<tl::InputMedia>(tl::InputMedia{media}), "");
+}
+
 Message Client::send_dice(const PeerRef& target, const std::string& emoticon) {
     ty::inputMediaDice dice;
     dice.emoticon = emoticon;

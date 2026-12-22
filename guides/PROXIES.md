@@ -1,10 +1,13 @@
 # Proxies: SOCKS5 and MTProto obfuscated proxy
 
-Status labels: see [FINAL_REPORT.md](../FINAL_REPORT.md) and [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md). Neither proxy has been tested against a live proxy
-or against Telegram. Both are NOT VERIFIED LIVE.
+Set either SOCKS5 or MTProxy in `ClientOptions`. Setting both raises `std::invalid_argument`.
+The high-level MTProto client uses the same route for its main connection and redirected CDN downloads.
+A failed proxy connection never falls back to a direct connection. The proxy must support the requested CDN DC.
+Live CDN routing through a proxy remains unverified. See the [transport audit](../MTProxy_AUDIT.md) for main-DC coverage.
 
-Only one of the two can be set. `connect()` throws `std::invalid_argument` when both are set. Both apply to the main DC
-connection only. CDN downloads connect directly.
+The standalone `mtproto::public_api::CdnSession` opens a direct connection and does not inherit
+`ClientOptions`. If your deployment requires a proxy, avoid that standalone helper.
+The HTTP Bot API uses its own `ClientConfig::proxy` URL.
 
 ## SOCKS5
 

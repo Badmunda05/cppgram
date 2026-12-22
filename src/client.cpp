@@ -44,6 +44,37 @@ constexpr std::int32_t kLayer = 233;
 constexpr std::int32_t kDownloadChunk = 1024 * 1024;
 constexpr int kMaxCdnReuploadsPerChunk = 3;
 
+// Keep the proxy route identical for primary DCs and redirected CDN downloads.
+void connect_dc(mtproto::Connection& connection, const ClientOptions& options, const std::string& host,
+                std::uint16_t port, std::int32_t dc, const std::optional<mtproto::ProxySecret>& proxy_secret) {
+    if (options.mtproto_proxy) {
+        const auto& proxy = *options.mtproto_proxy;
+        connection.set_connect_timeout(proxy.connect_timeout_ms);
+        mtproto::ObfuscatedFraming framing = proxy_secret->kind == mtproto::ProxySecretKind::PaddedIntermediate
+                                                 ? mtproto::ObfuscatedFraming::PaddedIntermediate
+                                                 : mtproto::ObfuscatedFraming::Intermediate;
+        switch (proxy.framing) {
+            case MtprotoProxyOptions::Framing::Auto: break;
+            case MtprotoProxyOptions::Framing::Intermediate:
+                framing = mtproto::ObfuscatedFraming::Intermediate;
+                break;
+            case MtprotoProxyOptions::Framing::PaddedIntermediate:
+                framing = mtproto::ObfuscatedFraming::PaddedIntermediate;
+                break;
+            case MtprotoProxyOptions::Framing::Abridged:
+                framing = mtproto::ObfuscatedFraming::Abridged;
+                break;
+        }
+        connection.connect_obfuscated(proxy.host, proxy.port, *proxy_secret,
+                                        static_cast<std::int16_t>(dc),
+                                        std::chrono::milliseconds(proxy.connect_timeout_ms), framing);
+    } else if (options.socks5) {
+        connection.connect_via_socks5(*options.socks5, host, port);
+    } else {
+        connection.connect(host, port);
+    }
+}
+
 // Adapts a raw packet connection to the handshake's plain-message channel.
 void debug_log(bool enabled, const std::string& message) {
     if (enabled) std::cerr << "[cppgram] " << message << "\n";
@@ -361,32 +392,7 @@ void Client::connect_impl() {
     for (int attempt = 1;; ++attempt) {
         try {
             instruments_.connection_attempts.labels({std::to_string(options_.dc_id)}).inc();
-            if (options_.mtproto_proxy) {
-                const auto& proxy = *options_.mtproto_proxy;
-                connection_->set_connect_timeout(proxy.connect_timeout_ms);
-                mtproto::ObfuscatedFraming framing = proxy_secret->kind == mtproto::ProxySecretKind::PaddedIntermediate
-                                                         ? mtproto::ObfuscatedFraming::PaddedIntermediate
-                                                         : mtproto::ObfuscatedFraming::Intermediate;
-                switch (proxy.framing) {
-                    case MtprotoProxyOptions::Framing::Auto: break;
-                    case MtprotoProxyOptions::Framing::Intermediate:
-                        framing = mtproto::ObfuscatedFraming::Intermediate;
-                        break;
-                    case MtprotoProxyOptions::Framing::PaddedIntermediate:
-                        framing = mtproto::ObfuscatedFraming::PaddedIntermediate;
-                        break;
-                    case MtprotoProxyOptions::Framing::Abridged:
-                        framing = mtproto::ObfuscatedFraming::Abridged;
-                        break;
-                }
-                connection_->connect_obfuscated(proxy.host, proxy.port, *proxy_secret,
-                                                static_cast<std::int16_t>(options_.dc_id),
-                                                std::chrono::milliseconds(proxy.connect_timeout_ms), framing);
-            } else if (options_.socks5) {
-                connection_->connect_via_socks5(*options_.socks5, options_.dc_ip, options_.dc_port);
-            } else {
-                connection_->connect(options_.dc_ip, options_.dc_port);
-            }
+            connect_dc(*connection_, options_, options_.dc_ip, options_.dc_port, options_.dc_id, proxy_secret);
             break;
         } catch (const mtproto::ConnectionError& e) {
             // Rejected proxy credentials and refused targets are final; only transient failures are retried.
@@ -1787,7 +1793,10 @@ std::int64_t Client::download_via_cdn(const ty::upload_fileCdnRedirect& redirect
     }
     debug_log(options_.debug, "cdn: connecting to DC " + std::to_string(redirect.dc_id) + " at " + endpoint->ip);
     mtproto::Connection cdn_conn(mtproto::TransportKind::Intermediate);
-    cdn_conn.connect(endpoint->ip, static_cast<std::uint16_t>(endpoint->port));
+    cdn_conn.set_connect_timeout(options_.connect_timeout_ms);
+    std::optional<mtproto::ProxySecret> secret;
+    if (options_.mtproto_proxy) secret = mtproto::parse_proxy_secret(options_.mtproto_proxy->secret);
+    connect_dc(cdn_conn, options_, endpoint->ip, static_cast<std::uint16_t>(endpoint->port), redirect.dc_id, secret);
     cdn_conn.set_receive_timeout(options_.connect_timeout_ms);
     PlainConnection plain(cdn_conn, options_.debug);
     mtproto::HandshakeOptions handshake;

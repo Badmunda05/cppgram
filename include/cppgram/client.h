@@ -46,7 +46,7 @@
 
 namespace cppgram {
 
-// MTProto proxy (obfuscated transport) for the main DC connection. The secret is hex text: 32 characters for
+// MTProto proxy (obfuscated transport) for the main DC and redirected CDN connections. The secret is hex text: 32 characters for
 // a plain secret, or "dd" followed by 32 characters for a padded-intermediate secret. Fake-TLS ("ee") secrets
 // are rejected. The secret is never logged.
 struct MtprotoProxyOptions {
@@ -89,9 +89,9 @@ struct ClientOptions {
 
     // Base64 session from export_session_string(). Used only when no saved session exists yet.
     std::string session_string;
-    // SOCKS5 proxy for the main DC connection. Unset: direct TCP. CDN downloads still connect directly.
+    // SOCKS5 proxy for the main DC and redirected CDN connections. Unset: direct TCP.
     std::optional<mtproto::Socks5Options> socks5;
-    // MTProto proxy (obfuscated transport) for the main DC connection. Unset: direct TCP. Cannot be combined
+    // MTProto proxy (obfuscated transport) for the main DC and redirected CDN connections. Unset: direct TCP. Cannot be combined
     // with socks5 (connect() throws std::invalid_argument if both are set).
     std::optional<MtprotoProxyOptions> mtproto_proxy;
     // RSA public keys used to verify the DC during the first handshake. Empty (the default) uses Telegram's
@@ -1509,6 +1509,8 @@ public:
                            std::optional<std::int64_t> effect_id = std::nullopt);
 
     // ---- bots: games and inline results
+    // Send a game registered to the current bot.
+    Message send_game(const PeerRef& target, const std::string& short_name);
     void set_game_score(const PeerRef& chat, std::int32_t message_id, const PeerRef& user, std::int32_t score,
                         bool force = false, bool edit_message = true);
     std::vector<GameScore> get_game_high_scores(const PeerRef& chat, std::int32_t message_id, const PeerRef& user);
@@ -1598,6 +1600,8 @@ public:
 
     // ---- messages extras (phase 3)
     std::vector<MessageReadParticipant> get_message_read_participants(const PeerRef& chat, std::int32_t message_id);
+    // Publish pending messages immediately using their scheduled IDs.
+    void send_scheduled_messages(const PeerRef& chat, const std::vector<std::int32_t>& message_ids);
     void delete_scheduled_messages(const PeerRef& chat, const std::vector<std::int32_t>& message_ids);
     std::vector<AvailableEffectInfo> get_available_effects();
     // Adds an emoji reaction to a message. big = animated big reaction, add_to_recent = add to recent list.

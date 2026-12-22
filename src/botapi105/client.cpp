@@ -2,6 +2,9 @@
 #include "cppgram/botapi105/client.h"
 
 #include <cstdlib>
+#include <limits>
+#include <thread>
+#include <string_view>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -14,6 +17,9 @@ bool has_prefix(const std::string& s, const std::string& prefix) {
 }
 
 void validate(const ClientConfig& config) {
+    if (config.flood_wait && (!config.flood_wait->max_attempts || config.flood_wait->max_wait.count() < 0)) {
+        throw ConfigError("invalid flood wait policy");
+    }
     if (config.token.empty()) {
         throw ConfigError("the bot token is empty");
     }
@@ -126,7 +132,7 @@ json parse_reply(const HttpResponse& response) {
         std::optional<std::int64_t> migrate_to_chat_id;
         if (const auto params = reply.find("parameters"); params != reply.end() && params->is_object()) {
             if (const auto it = params->find("retry_after"); it != params->end() && it->is_number_integer()) {
-                retry_after = it->get<int>();
+                if (*it >= 0 && *it <= std::numeric_limits<int>::max()) retry_after = it->get<int>();
             }
             if (const auto it = params->find("migrate_to_chat_id"); it != params->end() && it->is_number_integer()) {
                 migrate_to_chat_id = it->get<std::int64_t>();
@@ -180,8 +186,27 @@ json Client::call(const char* method, const json& body, const std::vector<FileUp
             request.parts.push_back(std::move(part));
         }
     }
-    const HttpResponse response = transport_->send(request, *stop_);
-    json reply = parse_reply(response);
+    json reply;
+    auto budget = config_.flood_wait ? config_.flood_wait->max_wait : std::chrono::seconds::zero();
+    for (unsigned attempt = 1;; ++attempt) {
+        if (stop_requested()) throw CancelledError("the client is stopped");
+        const HttpResponse response = transport_->send(request, *stop_);
+        try {
+            reply = parse_reply(response);
+            break;
+        } catch (const ApiError& error) {
+            if (!config_.flood_wait || attempt >= config_.flood_wait->max_attempts ||
+                std::string_view(method) == "getUpdates" || error.code() != 429 || !error.retry_after()) throw;
+            const std::chrono::seconds delay(*error.retry_after());
+            if (delay > budget) throw;
+            budget -= delay;
+            const auto until = std::chrono::steady_clock::now() + delay;
+            while (std::chrono::steady_clock::now() < until) {
+                if (stop_requested()) throw CancelledError("the client is stopped");
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            }
+        }
+    }
     const auto result = reply.find("result");
     if (result == reply.end()) {
         throw ParseError("the Bot API response has no result");

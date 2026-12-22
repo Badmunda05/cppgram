@@ -114,3 +114,42 @@ TEST(Client, DownloadRejectsPathTraversal) {
     EXPECT_NO_THROW(client.download("photos/file_1.jpg", "out.jpg"));
     EXPECT_EQ(transport->downloads.size(), 1u);
 }
+
+TEST(Client, OptInFloodRetryReplaysOnlyARejectedRequest) {
+    auto t = std::make_shared<FakeTransport>();
+    t->responses.push_back({429, R"({"ok":false,"parameters":{"retry_after":1}})"});
+    t->responses.push_back({200, R"({"ok":true,"result":true})"});
+    auto c = config();
+    c.flood_wait = FloodWaitPolicy{};
+    Client client(c, t);
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_EQ(client.call("sendMessage", {{"text","test"}}, {}), true);
+    EXPECT_GE(std::chrono::steady_clock::now() - start, std::chrono::seconds(1));
+    ASSERT_EQ(t->requests.size(), 2u);
+    EXPECT_EQ(t->requests.front().json_body, t->requests.back().json_body);
+}
+
+TEST(Client, FloodBudgetAndAttemptCap) {
+    auto c = config();
+    c.flood_wait = FloodWaitPolicy{2, std::chrono::seconds(1)};
+    for (const int delay : {0, -1, 2}) {
+        auto t = std::make_shared<FakeTransport>();
+        const auto body = json{{"ok",false},{"parameters",{{"retry_after",delay}}}}.dump();
+        t->responses.assign(3, HttpResponse{429,body});
+        Client client(c, t);
+        EXPECT_THROW(client.call("sendMessage", json::object(), {}), ApiError);
+        EXPECT_EQ(t->requests.size(), delay == 0 ? 2u : 1u);
+    }
+}
+
+TEST(Client, StopDuringFloodAndNoNestedPollingRetries) {
+    auto t = std::make_shared<FakeTransport>();
+    t->responses.assign(2, HttpResponse{429, R"({"ok":false,"parameters":{"retry_after":30}})"});
+    auto c = config();
+    c.flood_wait = FloodWaitPolicy{};
+    Client client(c, t);
+    EXPECT_THROW(client.call("getUpdates", json::object(), {}), ApiError);
+    t->after_send = [&] { client.request_stop(); };
+    EXPECT_THROW(client.call("sendMessage", json::object(), {}), CancelledError);
+    EXPECT_EQ(t->requests.size(), 2u);
+}
