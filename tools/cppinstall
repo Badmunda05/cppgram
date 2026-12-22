@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Package an existing native Linux build, without rebuilding or running sudo.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+build=${1:-build}
+version=$(cat "$repo/VERSION")
+arch=$(dpkg --print-architecture)
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+test -f "$build/cmake_install.cmake" || { echo "Pass a configured build directory" >&2; exit 1; }
+cmake --install "$build" --prefix "$stage/usr"
+cfg=$(find "$stage/usr" -name CppGramConfig.cmake -print -quit)
+test -n "$cfg"
+dir=$(dirname "$cfg")
+grep -Fq "set(PACKAGE_VERSION \"$version\")" "$dir/CppGramConfigVersion.cmake"
+cp "$repo/cmake/cppgram-config.cmake" "$dir/"
+cp "$dir/CppGramConfigVersion.cmake" "$dir/cppgram-config-version.cmake"
+deps="cmake (>= 3.20), g++, libcurl4-openssl-dev, nlohmann-json3-dev (>= 3.7.3)"
+if grep -Eq 'set\(CppGram_BUILD_(FULL|MTPROTO) (ON|TRUE|1)\)' "$cfg"; then
+    deps+=", pkg-config, libmbedtls-dev (>= 3.6.0), libsodium-dev (>= 1.0.18), libsqlite3-dev, zlib1g-dev"
+fi
+if grep -q 'set(CppGram_BUILD_BOTAPI105_WEBHOOK ON)' "$cfg" && ! grep -q 'set(CppGram_WEBHOOK_POSIX "ON")' "$cfg"; then
+    deps+=", libboost-dev"
+fi
+if ! find "$stage/usr" -name 'libcppgram*.a' -print -quit | grep -q .; then
+    echo "Use a static build" >&2
+    exit 1
+fi
+mkdir -p "$stage/DEBIAN" "$stage/usr/share/doc/cppgram-dev"
+cp "$repo/LICENSE" "$stage/usr/share/doc/cppgram-dev/copyright"
+cat > "$stage/DEBIAN/control" <<META
+Package: cppgram-dev
+Version: $version-2
+Architecture: $arch
+Section: libdevel
+Priority: optional
+Maintainer: CppGram contributors
+Installed-Size: $(du -sk "$stage/usr" | cut -f1)
+Depends: $deps
+Description: CppGram C++20 SDK with the selected Telegram components
+META
+dpkg-deb --root-owner-group -Zzstd -z5 --threads-max=1 --build "$stage" "cppgram-dev_${version}-2_${arch}.deb"

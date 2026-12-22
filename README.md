@@ -11,7 +11,17 @@ CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP request
 
 The targets available to a consumer depend on the selected CMake options. See the [migration guide](docs/release/MIGRATION-FROM-1.0.md) before upgrading from 1.x.
 
-## Build on Linux or WSL
+## Choose an SDK build
+
+[Install one SDK](docs/distribution/INSTALL.md) for bots, MTProto clients or both. The guide includes local Debian packaging, a release-only vcpkg overlay and a [Render webhook example](examples/render). For a Bot API application, build only the HTTP client with C++20, CMake, libcurl and nlohmann/json. This skips MTProto schema generation, SQLite and libsodium.
+
+```bash
+cmake -S . -B build-bot -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON
+cmake --build build-bot --parallel 1
+cmake --install build-bot --prefix "$HOME/.local/cppgram-bot"
+```
+
+## Build the combined SDK on Linux or WSL
 
 Use a writable source directory, a C++20 compiler, CMake 3.16 or newer, Python 3.8 or newer and pkg-config. Install development packages for libcurl, nlohmann/json, libsodium and SQLite. The full client also needs zlib and Mbed TLS 3.6.x with its CMake configuration. Install GoogleTest to run tests.
 

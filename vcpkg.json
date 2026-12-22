@@ -6,30 +6,47 @@
   "homepage": "https://github.com/Badmunda05/cppgram",
   "license": null,
   "dependencies": [
-    "boost-asio",
-    "boost-beast",
-    {
-      "name": "libsodium",
-      "version>=": "1.0.18"
-    },
     "nlohmann-json",
-    "sqlite3",
-    "zlib",
     {
       "name": "curl",
       "default-features": false,
-      "features": [ "mbedtls" ]
-    },
-    {
-      "name": "mbedtls",
-      "version>=": "3.6.0"
+      "features": [
+        "mbedtls"
+      ]
     }
   ],
   "features": {
     "tests": {
       "description": "Build the GoogleTest suite",
-      "dependencies": [ "gtest" ]
+      "dependencies": [
+        "gtest"
+      ]
+    },
+    "full": {
+      "description": "Add the full MTProto client to the Bot API build",
+      "dependencies": [
+        {
+          "name": "libsodium",
+          "version>=": "1.0.22"
+        },
+        "sqlite3",
+        "zlib",
+        {
+          "name": "mbedtls",
+          "version>=": "3.6.1"
+        }
+      ]
+    },
+    "boost-webhook": {
+      "description": "Optional Boost webhook backend",
+      "dependencies": [
+        "boost-asio",
+        "boost-beast"
+      ]
     }
   },
-  "builtin-baseline": "ba33ef1a2fb3c6519e819cd767bb8fd1677f1323"
+  "builtin-baseline": "ba33ef1a2fb3c6519e819cd767bb8fd1677f1323",
+  "default-features": [
+    "full"
+  ]
 }

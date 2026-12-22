@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: cppgram-webhook
+    runtime: docker
+    plan: free
+    dockerfilePath: ./examples/render/Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true

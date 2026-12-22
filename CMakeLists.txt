@@ -94,7 +94,21 @@ include(CMakePackageConfigHelpers)
 # Phase E: skip the library, tests and install rules when only the generator is needed.
 # cmake -DCPPGRAM_GENERATOR_ONLY=ON ..  →  builds only cppgram_tl_codegen.
 if(NOT CPPGRAM_GENERATOR_ONLY)
-include(cmake/PrepareLayer.cmake)
+option(CPPGRAM_LOW_MEMORY "Serial Ninja compilation and smaller GCC compiler heaps" OFF)
+if(CPPGRAM_LOW_MEMORY)
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS cppgram_serial=1)
+    set(CMAKE_JOB_POOL_COMPILE cppgram_serial)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+        add_compile_options("$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:-Os;-g0>")
+    endif()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:--param=ggc-min-expand=15;--param=ggc-min-heapsize=32768>")
+    endif()
+endif()
+
+if(CPPGRAM_BUILD_FULL OR CPPGRAM_BUILD_MTPROTO)
+    include(cmake/PrepareLayer.cmake)
+endif()
 
 # Prefer CMake dependency targets for static CURL installations.
 if(NOT DEFINED CURL_USE_CMAKECONFIG)
@@ -116,8 +130,10 @@ if(CPPGRAM_BUILD_FULL OR CPPGRAM_BUILD_MTPROTO)
 endif()
 # Discovery functions live in cmake/CppGramDependencies.cmake (see docs/build/MODULAR_BUILD.md).
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CppGramDependencies.cmake")
-cppgram_find_sodium()
-cppgram_find_sqlite()
+if(CPPGRAM_BUILD_FULL OR CPPGRAM_BUILD_MTPROTO)
+    cppgram_find_sodium()
+    cppgram_find_sqlite()
+endif()
 
 # Source partition for the components (docs/build/MODULAR_BUILD.md). Every library source is in exactly one list.
 # Shared core: logging, metrics, async primitives. No MTProto or Bot API code.
@@ -436,7 +452,15 @@ install(TARGETS ${CPPGRAM_INSTALL_TARGETS}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
-install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+if(CPPGRAM_BUILD_FULL OR CPPGRAM_BUILD_MTPROTO)
+    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+else()
+    install(DIRECTORY include/cppgram/botapi105 DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/cppgram)
+    install(FILES include/cppgram/bot.hpp include/cppgram/errors.h include/cppgram/version.hpp
+        include/cppgram/errors.hpp include/cppgram/types.hpp include/cppgram/handlers.hpp
+        include/cppgram/filters.hpp include/cppgram/proxy.hpp
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/cppgram)
+endif()
 
 # Preserve licensing and attribution in installed distributions.
 install(FILES cmake/CppGramDependencies.cmake DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/CppGram")
@@ -474,6 +498,9 @@ install(FILES
 )
 
 # Binary packages (CPack). Off by default: packaging is run explicitly, never by a plain build. See docs/distribution/DISTRIBUTION.md.
+install(FILES cmake/cppgram-config.cmake DESTINATION "${CPPGRAM_INSTALL_CMAKEDIR}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/CppGramConfigVersion.cmake"
+    DESTINATION "${CPPGRAM_INSTALL_CMAKEDIR}" RENAME cppgram-config-version.cmake)
 option(CPPGRAM_PACKAGING "Configure CPack for binary archives (TGZ, ZIP) and Debian packages" OFF)
 if(CPPGRAM_PACKAGING)
     set(CPACK_PACKAGE_NAME "cppgram")
@@ -518,6 +545,9 @@ endif() # NOT CPPGRAM_GENERATOR_ONLY
 # Always available, even with -DCPPGRAM_GENERATOR_ONLY=ON (no library deps needed).
 add_executable(cppgram_tl_codegen tools/tl_codegen/tl_codegen.cpp)
 target_compile_features(cppgram_tl_codegen PRIVATE cxx_std_17)
+if(NOT CPPGRAM_GENERATOR_ONLY AND NOT CPPGRAM_BUILD_FULL AND NOT CPPGRAM_BUILD_MTPROTO)
+    set_target_properties(cppgram_tl_codegen PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
 if(CPPGRAM_GENERATOR_ONLY)
     find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
     set(_local_inputs)

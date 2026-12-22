@@ -1,0 +1,12 @@
+# Preserve component checks and optional component flags for lower-case callers.
+set(CppGram_FIND_COMPONENTS "${cppgram_FIND_COMPONENTS}")
+foreach(_part IN LISTS cppgram_FIND_COMPONENTS)
+    set(CppGram_FIND_REQUIRED_${_part} "${cppgram_FIND_REQUIRED_${_part}}")
+endforeach()
+set(CppGram_FOUND TRUE)
+include("${CMAKE_CURRENT_LIST_DIR}/CppGramConfig.cmake")
+set(cppgram_FOUND "${CppGram_FOUND}")
+set(cppgram_NOT_FOUND_MESSAGE "${CppGram_NOT_FOUND_MESSAGE}")
+foreach(_part IN LISTS cppgram_FIND_COMPONENTS)
+    set(cppgram_${_part}_FOUND "${CppGram_${_part}_FOUND}")
+endforeach()
