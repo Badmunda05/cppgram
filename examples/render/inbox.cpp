@@ -19,7 +19,7 @@ Inbox::Inbox(int port, const std::string& secret):s(new State) {
   auto& h=s->http;
   h.new_task_queue=[] {return new httplib::ThreadPool(2,2,8);};
   h.set_payload_max_length(262144).set_read_timeout(5).set_write_timeout(5).set_keep_alive_max_count(2);
-  h.Get("/", [](const auto&, auto& r){ r.set_content("ShizuMusic","text/plain"); });
+  h.Get("/", [setup=secret.empty()](const auto&, auto& r){ r.set_content(setup?"Set RENDER_BASE_URL":"Bot is running","text/plain"); });
   h.Get("/healthz", [this](const auto&, auto& r){r.status=s->ready?200:503;r.set_content(s->ready?"OK":"Starting","text/plain");});
   if(!secret.empty()){
     if(secret.size()<32 || secret.size()>256 || !std::all_of(secret.begin(),secret.end(),[](unsigned char c){return std::isalnum(c)||c=='_'||c=='-';}))

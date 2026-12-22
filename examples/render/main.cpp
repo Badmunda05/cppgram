@@ -1,3 +1,4 @@
+#include "keep_alive.hpp"
 #include "inbox.hpp"
 #include <cppgram/botapi105/client.h>
 #include <cstdlib>
@@ -15,9 +16,14 @@ int main(){
     std::signal(SIGINT,stop);
     std::signal(SIGTERM,stop);
     try{
-        auto url=need("RENDER_EXTERNAL_URL");
-        if(!url.starts_with("https://"))return 2;
-        if(url.back()=='/')url.pop_back();
+        auto url=render_host::base_url();
+        if(url.empty()){
+            Inbox setup(std::stoi(need("PORT")), "");
+            setup.ready();
+            std::cout<<"Set RENDER_BASE_URL and restart to enable Telegram"<<std::endl;
+            while(!quit) std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            return 0;
+        }
         auto secret=need("WEBHOOK_SECRET");
         Inbox inbox(std::stoi(need("PORT")),secret);
         cppgram::botapi105::ClientConfig config;
@@ -25,6 +31,7 @@ int main(){
         cppgram::botapi105::Client bot(config);
         bot.call("setWebhook",{{"url",url+"/telegram"},{"secret_token",secret},{"allowed_updates",J::array({"message"})},{"max_connections",1}},{});
         inbox.ready();
+        auto heartbeat=render_host::start(url);
         std::cout<<"CppGram webhook ready"<<std::endl;
         while(!quit){
             for(const auto& u:inbox.next()){

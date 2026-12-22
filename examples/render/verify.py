@@ -8,6 +8,8 @@ try:
             with urllib.request.urlopen(req,timeout=3) as res: return res.status
         except urllib.error.HTTPError as err: return err.code
     assert request('healthz')==200
+    with urllib.request.urlopen('http://127.0.0.1:19891/',timeout=3) as res:
+        assert res.read()==b'Bot is running'
     body=b'{"update_id":123,"message":{"text":"/ping"}}'
     assert request('telegram',body,'b'*32)==403
     assert request('telegram',b'{')==400

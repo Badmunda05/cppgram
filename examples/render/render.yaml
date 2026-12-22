@@ -10,4 +10,6 @@ services:
       - key: BOT_TOKEN
         sync: false
       - key: WEBHOOK_SECRET
-        generateValue: true
+        sync: false
+      - key: RENDER_BASE_URL
+        sync: false

@@ -47,4 +47,8 @@ Use examples/render/render.yaml as the Blueprint path and the repository root as
     python3 examples/render/verify.py build-web/inbox_test
     bash tools/render-bundle.sh build-web/webbot dist/render
 
-Use the contents of dist/render as a private deployment root. The Blueprint asks for BOT_TOKEN and generates WEBHOOK_SECRET. Render supplies PORT and RENDER_EXTERNAL_URL. Use a dedicated test bot. Startup replaces that bot's webhook and prevents simultaneous polling. The example responds to /start and /ping. Stop it and remove the webhook before returning to polling. Pending updates and deduplication are in memory. Sleep, restart and cold starts can interrupt work. Never commit tokens or sessions.
+Use the contents of dist/render as a private deployment root. Render supplies PORT. Enter BOT_TOKEN and a private random WEBHOOK_SECRET (32–256 letters, digits, underscores or hyphens, e.g. the output of `openssl rand -hex 32`). For RENDER_BASE_URL enter `pending` if the public URL is unknown. This first deployment serves health checks only.
+
+After deployment set RENDER_BASE_URL manually in Environment to this service’s HTTPS origin, e.g. `https://your-service.onrender.com`. Save and redeploy. This address receives Telegram updates at /telegram, so use only your own service. The example requests its own root every 300 seconds while running. This cannot wake a sleeping instance or guarantee uptime. The SDK itself never starts this timer.
+
+Use a dedicated test bot. Startup replaces that bot's webhook and prevents simultaneous polling. The example responds to /start and /ping. Stop it and remove the webhook before returning to polling. Pending updates and deduplication are in memory. Sleep, restart and cold starts can interrupt work. Never commit tokens or sessions.
