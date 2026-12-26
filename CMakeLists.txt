@@ -615,6 +615,11 @@ endif()
 
 # Live tests: only the runner and the library, no test suite, no fuzzers. Optimization is left at the CMake default
 # for the build type; a live run is network-bound, so there is no reason to pay for -O3 here.
+option(CPPGRAM_NTGCALLS_EXAMPLE "Build the optional Linux NTgCalls group audio example" OFF)
+if(CPPGRAM_NTGCALLS_EXAMPLE)
+    add_subdirectory(examples/live_tests/ntgcalls)
+endif()
+
 if(BUILD_LIVE_TESTS)
     add_executable(cppgram_live_tests examples/live_tests/live_tests.cpp)
     target_link_libraries(cppgram_live_tests PRIVATE cppgram)

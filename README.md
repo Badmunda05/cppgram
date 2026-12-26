@@ -75,7 +75,7 @@ Use `send_dice`, `set_slow_mode` and `set_chat_permissions` for common actions. 
 
 For a method without a wrapper, construct the generated request and pass it to a connected client. For example, `auto dc_config = client.invoke(cppgram::mtproto::tl::functions::help_getConfig{});` returns the typed configuration.
 
-See the [voice engine adapter](examples/ntgcalls_integration_outline.cpp) and [session backend interface](include/cppgram/session_backend.hpp).
+See the [Linux NTgCalls audio example](examples/live_tests/ntgcalls), [voice engine adapter](examples/ntgcalls_integration_outline.cpp) and [session backend interface](include/cppgram/session_backend.hpp).
 
 See the [consumer examples](examples/consumer) and [Bot API examples](examples/botapi105) for complete projects.
 
