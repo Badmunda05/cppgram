@@ -69,6 +69,10 @@ cppgram::botapi105::Client bot(config);
 
 This allows three total attempts and 60 seconds of cumulative waiting per call. Only an explicit Telegram 429 with a valid `retry_after` can trigger a replay. Network failures propagate to the caller. Leave the policy unset to receive the first error. Long polling manages its own `getUpdates` backoff. Call `request_stop()` to interrupt a wait.
 
+### Multiple accounts
+
+Use [AccountManager](guides/MULTI_ACCOUNT.md) with the full MTProto client to register separate sessions, select a client, inspect connection status and release idle clients. Include `<cppgram/account_manager.hpp>` only where needed.
+
 ### MTProto shortcuts
 
 Use `send_dice`, `set_slow_mode` and `set_chat_permissions` for common actions. A bot can call `client.send_game(chat, "demo_game")` with its registered short name. User accounts can inspect pending messages with `get_scheduled_messages` and publish selected IDs immediately with `client.send_scheduled_messages(chat, {7, 8})`.

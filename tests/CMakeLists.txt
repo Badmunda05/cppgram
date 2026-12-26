@@ -52,6 +52,7 @@ gtest_discover_tests(cppgram_media_test)
 
 # Group call signaling, rich message builder. The fake DC header is shared with the mtproto tests.
 add_executable(cppgram_features_test
+    features/account_manager_test.cpp
     features/rich_message_test.cpp
     features/group_call_fake_dc_test.cpp
     features/rich_message_fake_dc_test.cpp
