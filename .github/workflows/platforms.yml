@@ -1,0 +1,91 @@
+name: Platform checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [review/reliability-20261222]
+    paths:
+      - '.github/workflows/platforms.yml'
+      - 'tests/consumer/platform/**'
+
+permissions:
+  contents: read
+concurrency:
+  group: cppgram-platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    name: Bot SDK and runtime / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux ARM64 dependencies
+        if: runner.os == 'Linux'
+        run: |
+          test "$(uname -m)" = aarch64
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev nlohmann-json3-dev
+      - name: macOS Apple Silicon dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          test "$(uname -m)" = arm64
+          brew install nlohmann-json gcc
+          cxx=$(ls "$(brew --prefix gcc)"/bin/g++-[0-9]* | head -1)
+          test -x "$cxx"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
+      - name: Configure Windows x64 with vcpkg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $toolchain = "$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          if (!(Test-Path $toolchain)) { throw "Missing runner vcpkg toolchain" }
+          "CMAKE_TOOLCHAIN_FILE=$toolchain" >> $env:GITHUB_ENV
+          "VCPKG_INSTALLED_DIR=$pwd/build/vcpkg_installed" >> $env:GITHUB_ENV
+          cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_TARGET_TRIPLET=x64-windows -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON "-DCMAKE_CXX_FLAGS=/utf-8 /bigobj"
+      - name: Configure Unix Bot SDK
+        if: runner.os != 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON
+      - name: Build and install Bot SDK
+        run: cmake --build build --target cppgram_botapi105 --config MinSizeRel --parallel 2
+      - run: cmake --install build --config MinSizeRel --prefix stage
+      - name: Configure installed consumer on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S tests/consumer/platform -B checks -A x64 "-DCMAKE_PREFIX_PATH=$pwd/stage" "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED_DIR" -DVCPKG_MANIFEST_MODE=OFF -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_CXX_FLAGS=/utf-8 /bigobj"
+      - name: Configure installed consumer on Unix
+        if: runner.os != 'Windows'
+        run: cmake -S tests/consumer/platform -B checks -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_PREFIX_PATH="$PWD/stage"
+      - run: cmake --build checks --config MinSizeRel --parallel 2
+      - name: Test installed SDK, coroutine cancellation and connection pooling
+        run: ctest --test-dir checks -C MinSizeRel --no-tests=error --output-on-failure --verbose
+
+  arm-full:
+    name: Full MTProto offline checks / Linux ARM64
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    timeout-minutes: 90
+    steps:
+      - name: Install native ARM64 dependencies
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential python3 cmake ninja-build pkg-config libcurl4-openssl-dev libmbedtls-dev libsodium-dev libsqlite3-dev zlib1g-dev nlohmann-json3-dev libgtest-dev
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -G Ninja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON
+      - run: cmake --build build --parallel 1 --target cppgram_async_test cppgram_features_test public_cdn_smoke
+      - run: build/tests/cppgram_async_test
+      - run: build/tests/cppgram_features_test
+      - run: build/tests/public_cdn_smoke

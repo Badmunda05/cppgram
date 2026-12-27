@@ -143,6 +143,10 @@ See the [consumer examples](examples/consumer) and [Bot API examples](examples/b
 
 The [live checks](docs/release/LIVE-VALIDATION.md) use a test bot, create temporary sessions and send messages only during the opt-in private chat test. Run them separately from CI. Never commit a token, API hash, session or private chat transcript. See the [security policy](SECURITY.md) for reporting issues.
 
+## Platform checks
+
+[Platform checks](.github/workflows/platforms.yml) builds and installs the Bot API SDK on Windows x64, macOS ARM64 and Linux ARM64. A separate consumer verifies the installed package with a fake transport. The coroutine and pool checks compile from source. Linux ARM64 also builds the full client and runs the async, features and CDN offline suites. These checks require no Telegram account. Windows and macOS full MTProto support is outside this matrix.
+
 ## Documentation
 
 - [Release notes](RELEASE_NOTES.md) and [known limitations](KNOWN_LIMITATIONS.md)
