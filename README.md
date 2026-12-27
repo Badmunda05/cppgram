@@ -69,6 +69,25 @@ cppgram::botapi105::Client bot(config);
 
 This allows three total attempts and 60 seconds of cumulative waiting per call. Only an explicit Telegram 429 with a valid `retry_after` can trigger a replay. Network failures propagate to the caller. Leave the policy unset to receive the first error. Long polling manages its own `getUpdates` backoff. Call `request_stop()` to interrupt a wait.
 
+### Coroutines
+
+`async::Task<T>` starts on first await, `run_inline` or `spawn`. Consume each task once. A repeated await or a second run throws `std::logic_error`, including after a failed run.
+
+```cpp
+#include <cppgram/task.h>
+
+cppgram::async::Task<int> compute(int input) {
+    using namespace cppgram::async;
+    int value = co_await defer([input] { return input * 2; });
+    co_await cancellation_point();
+    co_return value + 1;
+}
+```
+
+Start the example with `cppgram::async::Runner runner;` and `auto result = cppgram::async::spawn(runner, compute(20));`. Call `result.cancel()` to request cancellation or `result.get()` to wait for the result.
+
+`defer` owns its callable by value, including move-only captures. Reference captures must remain valid until execution finishes. It checks cancellation before invoking the callable. A callable requiring one `std::stop_token` receives the enclosing token. Use `co_await cancellation_point()` between steps to throw `cppgram::errors::CancelledError` on a stop request. Tasks run inline on their current worker. Blocking work still occupies that worker, and cancellation is cooperative.
+
 ### Multiple accounts
 
 Use [AccountManager](guides/MULTI_ACCOUNT.md) with the full MTProto client to register separate sessions, select a client, inspect connection status and release idle clients. Include `<cppgram/account_manager.hpp>` only where needed.

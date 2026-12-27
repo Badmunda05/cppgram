@@ -390,3 +390,73 @@ TEST(CoroutineConcurrency, CancellingOneTaskLeavesItsNeighboursRunning) {
 }
 
 } // namespace
+
+namespace {
+using cppgram::async::cancellation_point;
+using cppgram::async::defer;
+
+Task<void> explicit_checkpoint(bool& entered, bool& finished) {
+    entered = true;
+    co_await cancellation_point();
+    finished = true;
+}
+
+Task<int> await_twice(Task<int>& operation) {
+    (void)co_await operation;
+    co_return co_await operation;
+}
+
+TEST(CoroutineHelpers, CheckpointObservesCancellation) {
+    std::stop_source stop;
+    stop.request_stop();
+    bool entered = false, finished = false;
+    auto task = explicit_checkpoint(entered, finished);
+    EXPECT_THROW(task.run_inline(stop.get_token()), cppgram::errors::CancelledError);
+    EXPECT_TRUE(entered);
+    EXPECT_FALSE(finished);
+    EXPECT_FALSE(task.valid());
+}
+
+TEST(CoroutineHelpers, LazyMoveOnlyClosureAndValue) {
+    Runner runner;
+    auto task = defer([data = std::make_unique<int>(42)]() mutable { return std::move(data); });
+    auto value = spawn(runner, std::move(task)).get();
+    EXPECT_EQ(*value, 42);
+}
+
+TEST(CoroutineHelpers, CancelledVoidCallableNeverStarts) {
+    std::stop_source stop;
+    bool ran = false;
+    auto task = defer([&] { ran = true; });
+    EXPECT_FALSE(ran);
+    stop.request_stop();
+    EXPECT_THROW(task.run_inline(stop.get_token()), cppgram::errors::CancelledError);
+    EXPECT_FALSE(ran);
+    defer([&] { ran = true; }).run_inline({});
+    EXPECT_TRUE(ran);
+}
+
+TEST(CoroutineHelpers, ReceivesEnclosingStopToken) {
+    std::stop_source stop;
+    auto task = defer([](std::stop_token token) { return token; });
+    EXPECT_EQ(task.run_inline(stop.get_token()), stop.get_token());
+}
+
+TEST(CoroutineHelpers, ExceptionConsumesFrameAndPreservesType) {
+    std::weak_ptr<int> lifetime;
+    auto data = std::make_shared<int>(1);
+    lifetime = data;
+    auto task = defer([held = std::move(data)]() -> int { throw std::range_error("example"); });
+    EXPECT_THROW(task.run_inline({}), std::range_error);
+    EXPECT_TRUE(lifetime.expired());
+    EXPECT_THROW(task.run_inline({}), std::logic_error);
+}
+
+TEST(CoroutineHelpers, CompletedChildCannotBeReplayed) {
+    auto child = constant(4);
+    auto parent = await_twice(child);
+    EXPECT_THROW(parent.run_inline({}), std::logic_error);
+    EXPECT_TRUE(child.done());
+    EXPECT_THROW(child.run_inline({}), std::logic_error);
+}
+} // namespace

@@ -1,10 +1,10 @@
-// cppgram - C++20 coroutine tasks. See docs/ASYNC.md ("Coroutines") for the rules.
+// cppgram - C++20 coroutine tasks. See README.md ("Coroutines") for the rules.
 //
 // Task<T> is a lazy coroutine. Nothing runs until it is awaited or spawned. Awaiting a Task starts it with
 // symmetric transfer, so a chain of awaits does not grow the stack. Spawn runs a Task on an async::Runner worker
 // and returns an AsyncResult<T>, so cancellation, shutdown and exceptions work as they do for any other operation.
 //
-// Only Task<U> and this_task_stop_token() may be awaited inside a Task. A Task therefore always runs to completion
+// Only Task<U>, cancellation_point() and this_task_stop_token() may be awaited inside a Task. A Task therefore always runs to completion
 // on the thread that resumes it: it never parks itself in the middle of an operation. To wait for an external
 // event, use an AsyncResult outside the Task instead.
 #pragma once
@@ -12,6 +12,7 @@
 #include <coroutine>
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <stop_token>
@@ -34,6 +35,7 @@ struct is_task<Task<T>> : std::true_type { };
 
 // Marker type for co_await this_task_stop_token().
 struct StopTokenRequest { };
+struct CancellationPoint { };
 
 struct StopTokenAwaiter {
     const std::stop_token* token;
@@ -78,7 +80,12 @@ struct TaskPromiseBase {
         error = std::current_exception();
     }
 
-    // Only Task awaitables and the stop-token request may appear in a Task body.
+    // These requests never suspend the runner thread.
+    std::suspend_never await_transform(CancellationPoint) const {
+        if (stop.stop_requested())
+            throw errors::CancelledError("operation cancelled");
+        return {};
+    }
     template<class A>
     requires is_task<std::remove_cvref_t<A>>::value
     A&& await_transform(A&& awaitable) noexcept {
@@ -88,7 +95,8 @@ struct TaskPromiseBase {
         return StopTokenAwaiter { &stop };
     }
     template<class A>
-    requires(!is_task<std::remove_cvref_t<A>>::value && !std::is_same_v<std::remove_cvref_t<A>, StopTokenRequest>)
+    requires(!is_task<std::remove_cvref_t<A>>::value && !std::is_same_v<std::remove_cvref_t<A>, StopTokenRequest> &&
+             !std::is_same_v<std::remove_cvref_t<A>, CancellationPoint>)
     void await_transform(A&&) = delete;
 };
 
@@ -119,8 +127,10 @@ template<class T>
 struct TaskAwaiter {
     std::coroutine_handle<TaskPromise<T>> child;
 
-    bool await_ready() const noexcept {
-        return !child || child.done();
+    bool await_ready() const {
+        if (child && child.done())
+            throw std::logic_error("Task already completed");
+        return !child;
     }
 
     template<class P>
@@ -145,6 +155,10 @@ struct TaskAwaiter {
 
 // Returns an awaitable that yields the stop token of the operation the current task runs in. A task that was not
 // spawned gets an empty token. The token is only valid while the task runs.
+inline detail::CancellationPoint cancellation_point() noexcept {
+    return {};
+}
+
 inline detail::StopTokenRequest this_task_stop_token() noexcept {
     return {};
 }
@@ -188,23 +202,21 @@ public:
     T run_inline(std::stop_token token) {
         if (!handle_)
             throw std::logic_error("run of an empty Task");
-        handle_.promise().stop = std::move(token);
-        handle_.resume();
-        if (!handle_.done())
+        if (handle_.done())
+            throw std::logic_error("Task already completed");
+        // Consume before resuming. The local owner also releases the frame on
+        // exceptions from the body or a throwing move of the result.
+        Task owner(std::move(*this));
+        auto& promise = owner.handle_.promise();
+        promise.stop = std::move(token);
+        owner.handle_.resume();
+        if (!owner.handle_.done())
             throw std::logic_error("Task suspended: only Task awaits are supported");
-        auto& promise = handle_.promise();
         if (promise.error)
             std::rethrow_exception(promise.error);
-        if constexpr (std::is_void_v<T>) {
-            reset();
-        } else {
-            T result = promise.take();
-            reset();
-            return result;
-        }
+        return promise.take();
     }
 
-    // `co_await task` starts the task and returns its value. The awaiter does not take ownership.
     detail::TaskAwaiter<T> operator co_await() & noexcept {
         return detail::TaskAwaiter<T> { handle_ };
     }
@@ -239,6 +251,35 @@ inline Task<void> TaskPromise<void>::get_return_object() noexcept {
 // Queues `task` on `runner`. The body runs on the runner's worker thread with the operation's stop token, which
 // this_task_stop_token() returns. Cancelling the result before the task starts means the body never runs. The
 // Task is destroyed on the worker, or when the runner is destroyed before it starts.
+// GCC warns about the compiler-generated frame storing a local lambda.
+// Each such closure instantiates a distinct function in its own translation unit.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wsubobject-linkage"
+#endif
+// Own the closure in the coroutine frame. Its reference captures must still
+// outlive execution. The callable runs inline on the current task thread.
+template<class F>
+requires (std::is_invocable_v<F&> && !std::is_reference_v<std::invoke_result_t<F&>>)
+Task<std::invoke_result_t<F&>> defer(F fn) {
+    co_await cancellation_point();
+    co_return std::invoke(fn);
+}
+
+// A separate overload for operations that accept the enclosing stop token.
+template<class F>
+requires (!std::is_invocable_v<F&> && std::is_invocable_v<F&, std::stop_token> &&
+          !std::is_reference_v<std::invoke_result_t<F&, std::stop_token>>)
+Task<std::invoke_result_t<F&, std::stop_token>> defer(F fn) {
+    co_await cancellation_point();
+    auto token = co_await this_task_stop_token();
+    co_return std::invoke(fn, std::move(token));
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
 template<class T>
 AsyncResult<T> spawn(Runner& runner, Task<T> task) {
     return runner.post([owned = std::move(task)](std::stop_token token) mutable -> T {
