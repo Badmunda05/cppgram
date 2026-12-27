@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/platforms.yml'
       - 'tests/consumer/platform/**'
+      - 'examples/live_tests/live_tests.cpp'
+      - 'examples/live_tests/route_scan*'
+      - 'tools/validate_live.sh'
       - 'tools/tl_codegen/**'
       - 'schema/SHA256SUMS.txt'
 
@@ -90,6 +93,10 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON -DBUILD_LIVE_TESTS=ON
       - run: make tl-generate schema-check BUILD_DIR=build BUILD_TYPE=MinSizeRel
       - run: cmake --build build --parallel 1 --target cppgram_live_tests cppgram_async_test cppgram_features_test public_cdn_smoke
+      - name: Verify route selection and file comparison offline
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror examples/live_tests/route_scan_test.cpp -o build/route_scan_test
+          build/route_scan_test build
       - run: bash tools/check_live_tests_offline.sh build/cppgram_live_tests
       - run: build/tests/cppgram_async_test
       - run: build/tests/cppgram_features_test

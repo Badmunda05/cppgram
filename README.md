@@ -175,3 +175,17 @@ and removes local test sessions and downloaded data on exit.
   Telegram chooses the route. To try another route, use a different existing document.
 - The file check is explicit and excluded from `all`. It uses a dedicated non-proxied
   file-DC client when needed. It does not change the default download path.
+
+### Check several Telegram documents in one login
+
+Run `JOBS=1 bash tools/validate_live.sh --scan 3` (choose 1–5). Forward different
+non-sensitive documents you have permission to use to the test bot's private chat.
+Reply to each in order using the fresh command printed for that document. Use the
+same chat throughout. The script allows five minutes per requested document in
+total and stops early once both routes have been verified. Telegram messages remain.
+
+Each accepted file (1 byte–64 MiB) is read twice. The second read requests the file
+directly from its file DC with CDN disabled and compares every byte. This checks
+agreement between downloads. Use `--file PATH` for comparison with a local original.
+A zero count for a route means it is still unverified. Forwarding an existing document
+preserves the opportunity to test another DC, but Telegram decides the actual route.

@@ -41,6 +41,7 @@
 #include "cppgram/client.h"
 #include "private_roundtrip.hpp"
 #include "file_compare.hpp"
+#include "route_scan.hpp"
 #include "cppgram/mtproto/connection.h"
 #include "cppgram/mtproto/proxy_secret.h"
 #include "cppgram/mtproto/session.h"
@@ -656,18 +657,20 @@ struct TestEntry {
 // Deliberately excluded from "all". Only the launcher issues a fresh challenge.
 // Only a private reply bearing the fresh challenge can select a document.
 Result test_file_routes() {
-    const auto code = env_or("CPPGRAM_PRIVATE_CODE");
+    const auto codes = env_or("CPPGRAM_PRIVATE_CODE");
+    const bool scanning = env_or("CPPGRAM_ROUTE_SCAN") == "1";
     const auto fixture = env_or("CPPGRAM_LOCAL_DOCUMENT");
-    if (fixture.empty() || code.size() != 24 || code.find_first_not_of("0123456789abcdef") != std::string::npos ||
+    if ((!scanning && (fixture.empty() || codes.size() != 24)) || codes.empty() ||
         !env_opt("TG_LIVE_DIR") || !env_opt(kPassphraseEnv))
-        return skip("use tools/validate_live.sh --file PATH");
+        return skip("use tools/validate_live.sh --file PATH or --scan COUNT");
     Config cfg;
     if (auto s = credentials_or_skip(cfg)) return *s;
     std::string stage = "local file";
     try {
         namespace fs = std::filesystem;
-        const auto size = fs::file_size(fixture);
-        if (!fs::is_regular_file(fixture) || !size || size > 64 * 1024 * 1024)
+        release_check::Scan scan(codes);
+        const auto local_size = scanning ? 0 : fs::file_size(fixture);
+        if (!scanning && (!fs::is_regular_file(fixture) || !local_size || local_size > 64 * 1024 * 1024))
             return fail("expected a regular file, 1 byte to 64 MiB");
         stage = "login";
         const auto opts = base_options(cfg, "routes.session");
@@ -681,9 +684,19 @@ Result test_file_routes() {
             return fail("authenticated DC unknown");
         const int origin = saved.dc_id;
         std::optional<Result> result;
+        auto prompt = [&] {
+            std::cout << "Document " << scan.index + 1 << "/" << scan.codes.size()
+                      << " in PRIVATE chat with @" << me.username
+                      << ": REPLY to " << (scanning ? "a different forwarded document" : "the original document")
+                      << " with:\n/cppgram_" << scan.codes.at(scan.index) << std::endl;
+        };
         bool started = false;
         home.on_message(cppgram::filters::private_chat(), [&](cppgram::Client& c, const cppgram::Message& m) {
-            if (started || !release_check::matches(m, code) || !m.reply_to_id || *m.reply_to_id <= 0) return;
+            if (started || !scan.accepts(m.chat.id) || !release_check::matches(m, scan.codes.at(scan.index))) return;
+            if (!m.reply_to_id || *m.reply_to_id <= 0) {
+                std::cout << "Use Reply on the file, then send the same command." << std::endl;
+                return;
+            }
             started = true;
             try {
                 stage = "read replied document";
@@ -692,13 +705,19 @@ Result test_file_routes() {
                 const auto& doc = messages.front();
                 const auto dc = doc.media.dc_id;
                 if (doc.id != *m.reply_to_id || doc.chat.kind != m.chat.kind || doc.chat.id != m.chat.id ||
-                    doc.outgoing || doc.media.kind != cppgram::MediaKind::Document ||
-                    doc.media.size != static_cast<std::int64_t>(size) || !kDcAddresses.count(dc))
-                    throw std::runtime_error("wrong document");
+                    doc.outgoing) throw std::runtime_error("wrong chat");
+                if (doc.media.kind != cppgram::MediaKind::Document || doc.media.size <= 0 ||
+                    doc.media.size > 64 * 1024 * 1024 || scan.repeated(doc.media.id) || !kDcAddresses.count(dc)) {
+                    std::cout << "Choose a different incoming document (1 byte to 64 MiB), then reuse this command." << std::endl;
+                    started = false;
+                    return;
+                }
+                const auto size = static_cast<std::uint64_t>(doc.media.size);
+                if (!scanning && local_size != size) throw std::runtime_error("wrong size");
                 std::unique_ptr<cppgram::Client> remote;
                 if (dc != origin) {
                     stage = "connect file DC";
-                    auto target = base_options(cfg, "file.session");
+                    auto target = base_options(cfg, "file-" + std::to_string(scan.index) + ".session");
                     target.dc_id = dc;
                     target.dc_ip = kDcAddresses.at(dc);
                     remote = std::make_unique<cppgram::Client>(target);
@@ -713,25 +732,50 @@ Result test_file_routes() {
                 std::ofstream out;
                 out.exceptions(std::ios::badbit | std::ios::failbit);
                 out.open(path, std::ios::binary);
-                const auto route = (remote ? *remote : c).stream_document_on_file_dc(doc, out);
+                auto& file_client = remote ? *remote : c;
+                const auto route = file_client.stream_document_on_file_dc(doc, out);
                 out.close();
                 stage = "compare document bytes";
-                if (route.file_dc != dc || fs::file_size(path) != size || !release_check::same_bytes(fixture, path, size))
-                    throw std::runtime_error("mismatch");
+                if (route.file_dc != dc || fs::file_size(path) != size) throw std::runtime_error("route or size");
+                if (scanning) {
+                    stage = "compare against direct file DC";
+                    namespace tl = cppgram::mtproto::tl;
+                    auto location = std::make_shared<tl::InputFileLocation>(tl::InputFileLocation{
+                        tl::types::inputDocumentFileLocation{doc.media.id, doc.media.access_hash, doc.media.file_reference, ""}});
+                    const bool match = release_check::matches_master(path, size, [&](std::uint64_t offset, int limit) {
+                        tl::functions::upload_getFile req;
+                        req.location = location;
+                        req.offset = static_cast<std::int64_t>(offset);
+                        req.limit = limit;
+                        req.cdn_supported = false;
+                        auto reply = file_client.invoke(req);
+                        return std::move(std::get<tl::types::upload_file>(reply.value).bytes);
+                    });
+                    if (!match) throw std::runtime_error("master mismatch");
+                } else if (!release_check::same_bytes(fixture, path, size)) {
+                    throw std::runtime_error("local mismatch");
+                }
+                scan.record(m.chat.id, doc.media.id, dc != origin, route.verified_cdn_bytes == size);
                 const std::string details = "home=" + std::to_string(origin) + " file=" + std::to_string(dc);
                 std::cout << "RESULT cross_dc: " << (remote ? "PASS" : "SKIP") << " - " << details
                           << "\nRESULT cdn: " << (route.verified_cdn_bytes == size ? "PASS" : "SKIP")
                           << " - dc=" << route.cdn_dc << " verified=" << route.verified_cdn_bytes << "/" << size
                           << (route.cdn_dc == 0 ? " direct" : route.verified_cdn_bytes < size ? " fallback" : "")
                           << std::endl;
-                result = pass(std::to_string(size) + " bytes matched the local file");
+                if (!scan.done()) {
+                    started = false;
+                    prompt();
+                    return;
+                }
+                if (scanning) {
+                    result = pass(std::to_string(scan.index) + " matched direct reads, cross_dc=" +
+                                  std::to_string(scan.cross) + " cdn=" + std::to_string(scan.cdn));
+                } else result = pass(std::to_string(size) + " bytes matched the local file");
             } catch (...) { result = fail(stage); }
             c.stop();
         });
         stage = "wait for private reply";
-        std::cout << "In PRIVATE chat with @" << me.username
-                  << " send or forward the original document. REPLY to it within 3 minutes with:\n/cppgram_"
-                  << code << std::endl;
+        prompt();
         home.run();
         home.disconnect();
         return result.value_or(fail("no matching reply"));

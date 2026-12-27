@@ -6,12 +6,16 @@ umask 077
 mode=${1:-}
 case "$#:$mode" in
     0:|1:--offline) ;;
+    2:--scan)
+        [[ "$2" =~ ^[1-5]$ ]] || { echo "Choose 1 to 5 documents." >&2; exit 2; }
+        count="$2"
+        ;;
     2:--file)
         fixture=$(realpath -e -- "$2")
         [[ -f "$fixture" && -r "$fixture" && -s "$fixture" && $(stat -c %s -- "$fixture") -le 67108864 ]] ||
             { echo "Choose a readable document of 1 byte to 64 MiB." >&2; exit 2; }
         ;;
-    *) echo "usage: bash tools/validate_live.sh [--offline | --file PATH]" >&2; exit 2 ;;
+    *) echo "usage: bash tools/validate_live.sh [--offline | --file PATH | --scan COUNT]" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -39,7 +43,14 @@ if [[ ! "$TG_API_ID" =~ ^[1-9][0-9]*$ || ! "$TG_API_HASH" =~ ^[[:xdigit:]]{32}$ 
 fi
 CPPGRAM_SESSION_PASSPHRASE=$(python3 -c 'import secrets;print(secrets.token_hex(32))')
 export CPPGRAM_SESSION_PASSPHRASE TG_API_ID TG_API_HASH TG_BOT_TOKEN
-unset CPPGRAM_PRIVATE_CODE
+unset CPPGRAM_PRIVATE_CODE CPPGRAM_LOCAL_DOCUMENT CPPGRAM_ROUTE_SCAN
+if [[ "$mode" == --scan ]]; then
+    CPPGRAM_PRIVATE_CODE=$(python3 -c 'import secrets,sys;print(secrets.token_hex(12*int(sys.argv[1])))' "$count")
+    export CPPGRAM_ROUTE_SCAN=1 CPPGRAM_PRIVATE_CODE
+    echo "Use non-sensitive documents. Two reads per file. Messages stay in Telegram."
+    timeout -k 5s "$((300 * count))s" "$bin" file_routes
+    exit 0
+fi
 if [[ "$mode" == --file ]]; then
     export CPPGRAM_LOCAL_DOCUMENT="$fixture"
     CPPGRAM_PRIVATE_CODE=$(python3 -c 'import secrets;print(secrets.token_hex(12))')
