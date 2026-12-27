@@ -30,7 +30,7 @@ expect() {
     fi
 }
 
-TESTS="private_roundtrip reconnect flood_wait socks5 session_restore mtproto_proxy padded_framing"
+TESTS="file_routes private_roundtrip reconnect flood_wait socks5 session_restore mtproto_proxy padded_framing"
 for t in $TESTS; do
     expect "$t without credentials skips" 3 "RESULT $t: SKIP" -- "$BIN" "$t"
 done

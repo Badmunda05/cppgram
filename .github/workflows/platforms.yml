@@ -87,9 +87,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cmake -S . -B build -G Ninja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON
+      - run: cmake -S . -B build -G Ninja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON -DBUILD_LIVE_TESTS=ON
       - run: make tl-generate schema-check BUILD_DIR=build BUILD_TYPE=MinSizeRel
-      - run: cmake --build build --parallel 1 --target cppgram_async_test cppgram_features_test public_cdn_smoke
+      - run: cmake --build build --parallel 1 --target cppgram_live_tests cppgram_async_test cppgram_features_test public_cdn_smoke
+      - run: bash tools/check_live_tests_offline.sh build/cppgram_live_tests
       - run: build/tests/cppgram_async_test
       - run: build/tests/cppgram_features_test
       - run: build/tests/public_cdn_smoke

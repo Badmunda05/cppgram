@@ -81,8 +81,9 @@ struct Cdn {
 };
 void run(Fixture& f,std::ostringstream& out) {
     Master master{f}; Cdn cdn{f};
-    api::download_file_cdn(master,[&](int dc)->Cdn&{check(dc==9,"CDN DC");return cdn;},
+    auto verified = api::download_file_cdn_counted(master,[&](int dc)->Cdn&{check(dc==9,"CDN DC");return cdn;},
         api::document_location(42,17,{1}),f.data.size(),out);
+    check(verified == (f.direct ? 0 : f.stale ? f.split : f.data.size()), "verified CDN byte count");
 }
 struct PoolCdn : Cdn {
     static inline int created = 0;

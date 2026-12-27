@@ -1487,6 +1487,15 @@ public:
     Message send_photo(const PeerRef& target, const std::string& path, const std::string& caption = "");
     // Downloads the media of a message to `path`. Returns the number of bytes written.
     std::int64_t download_media(const Message& message, const std::string& path);
+
+    // Call on the authenticated file DC. Stream to a temporary sink and discard it on error.
+    // Dedicated CDN connections are direct only. Never bypass an explicitly configured proxy.
+    struct DocumentRoute {
+        std::int32_t file_dc = 0;
+        std::int32_t cdn_dc = 0;
+        std::uint64_t verified_cdn_bytes = 0;
+    };
+    DocumentRoute stream_document_on_file_dc(const Message& message, std::ostream& out);
     // Same as above, and calls progress(bytes_done, total_bytes) after each chunk. total is 0 when Telegram did not report a size.
     std::int64_t download_media(const Message& message, const std::string& path, DownloadProgress progress);
 

@@ -1,5 +1,6 @@
 #include "cppgram/client.h"
 #include "cppgram/update_gate.h"
+#include "cppgram/mtproto/public_cdn_session.h"
 #include "cppgram/errors.h"
 #include "cppgram/dc.h"
 #include "cppgram/log.h"
@@ -1776,6 +1777,26 @@ std::int64_t Client::download_media(const Message& message, const std::string& p
     transfer.succeed();
     instruments_.download_bytes.inc(static_cast<double>(total));
     return total;
+}
+
+Client::DocumentRoute Client::stream_document_on_file_dc(const Message& message, std::ostream& out) {
+    require_session();
+    const auto& m = message.media;
+    if (m.kind != MediaKind::Document || m.size <= 0 || m.dc_id <= 0 || m.dc_id != options_.dc_id)
+        throw std::invalid_argument("expected a non-empty document on this DC");
+    if (options_.socks5 || options_.mtproto_proxy)
+        throw std::invalid_argument("direct CDN transport requires a non-proxied client");
+    auto location = std::make_shared<tl::InputFileLocation>(
+        tl::InputFileLocation{ty::inputDocumentFileLocation{m.id, m.access_hash, m.file_reference, ""}});
+    namespace api = mtproto::public_api;
+    DocumentRoute route{options_.dc_id};
+    std::unique_ptr<api::CdnSession> cdn;
+    route.verified_cdn_bytes = api::download_file_cdn_counted(*session_, [&](int dc) -> api::CdnSession& {
+        route.cdn_dc = dc;
+        cdn = std::make_unique<api::CdnSession>(*session_, dc, options_.api_id, options_.connect_timeout_ms);
+        return *cdn;
+    }, location, static_cast<std::uint64_t>(m.size), out);
+    return route;
 }
 
 std::int64_t Client::download_via_cdn(const ty::upload_fileCdnRedirect& redirect, detail::PrivateWriter& out) {

@@ -157,3 +157,21 @@ The [live checks](docs/release/LIVE-VALIDATION.md) use a test bot, create tempor
 ## Licensing
 
 Original CppGram code is available under the [MIT License](LICENSE). Third-party materials retain their own terms. Read [NOTICE](NOTICE), the [dependency list](LICENSES/THIRD-PARTY-DEPENDENCIES.md) and the [distribution review](docs/independence/CURRENT_LICENSE_SCOPE.md) before redistributing generated headers, a populated checkout or binaries.
+
+### Manual file route validation (Linux / WSL)
+
+Stop other instances using your test bot. From a private terminal, run
+`JOBS=1 bash tools/validate_live.sh --file "/absolute/path/to/document.bin"`.
+Use your own non-sensitive, unmodified document (1 byte to 64 MiB). Enter credentials
+only at the hidden prompts. Send it as a file or forward the original to the bot's
+private chat, then **reply to that document** with the one-time command shown.
+The file and reply remain in Telegram. The script uses a private temporary directory
+and removes local test sessions and downloaded data on exit.
+
+- `file_routes` compares every byte with the supplied file. Exit 0 means this comparison passed.
+- `cross_dc` passes only after a distinct file DC accepts authorization for the same bot and serves the matching file.
+- `cdn` passes only when every byte came from verified CDN ranges. Direct downloads and
+  master fallback are reported separately as SKIP. A skipped route remains untested.
+  Telegram chooses the route. To try another route, use a different existing document.
+- The file check is explicit and excluded from `all`. It uses a dedicated non-proxied
+  file-DC client when needed. It does not change the default download path.

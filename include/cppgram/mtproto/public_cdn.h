@@ -135,11 +135,11 @@ void read_cdn(Master& master,Cdn& cdn,const ty::upload_fileCdnRedirect& redirect
 // share account authorization, private init metadata, or update handlers.
 // Never expose partially downloaded files; commit a temporary output on success.
 template<class Master,class Resolver>
-void download_file_cdn(Master& master, Resolver&& resolve_cdn,
+std::uint64_t download_file_cdn_counted(Master& master, Resolver&& resolve_cdn,
                        std::shared_ptr<tl::InputFileLocation> location,
                        std::uint64_t size, std::ostream& out) {
     require(location && size<=cdn_max_size,"invalid CDN download parameters");
-    if (!size) return;
+    if (!size) return 0;
     fn::upload_getFile first;
     first.location=location; first.limit=static_cast<std::int32_t>(upload_part_size);
     first.cdn_supported=true;
@@ -148,7 +148,7 @@ void download_file_cdn(Master& master, Resolver&& resolve_cdn,
         require(f->bytes.size()==std::min(size,upload_part_size),"invalid master download reply");
         cdn_detail::output(out,f->bytes);
         cdn_detail::direct_remaining(master,location,size,f->bytes.size(),out);
-        return;
+        return 0;
     }
     const auto& redirect=std::get<ty::upload_fileCdnRedirect>(result.value);
     require(redirect.dc_id>0 && !redirect.file_token.empty() && redirect.file_token.size()<=4096 &&
@@ -164,5 +164,13 @@ void download_file_cdn(Master& master, Resolver&& resolve_cdn,
         if(!cdn_detail::stale_token(e)) throw;
         cdn_detail::direct_remaining(master,location,size,verified,out);
     }
+    return verified;
+}
+
+template<class Master,class Resolver>
+void download_file_cdn(Master& master, Resolver&& resolve_cdn,
+                       std::shared_ptr<tl::InputFileLocation> location,
+                       std::uint64_t size, std::ostream& out) {
+    (void)download_file_cdn_counted(master, resolve_cdn, location, size, out);
 }
 } // namespace cppgram::mtproto::public_api

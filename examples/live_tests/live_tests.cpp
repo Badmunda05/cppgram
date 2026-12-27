@@ -40,6 +40,7 @@
 
 #include "cppgram/client.h"
 #include "private_roundtrip.hpp"
+#include "file_compare.hpp"
 #include "cppgram/mtproto/connection.h"
 #include "cppgram/mtproto/proxy_secret.h"
 #include "cppgram/mtproto/session.h"
@@ -653,6 +654,90 @@ struct TestEntry {
 };
 
 // Deliberately excluded from "all". Only the launcher issues a fresh challenge.
+// Only a private reply bearing the fresh challenge can select a document.
+Result test_file_routes() {
+    const auto code = env_or("CPPGRAM_PRIVATE_CODE");
+    const auto fixture = env_or("CPPGRAM_LOCAL_DOCUMENT");
+    if (fixture.empty() || code.size() != 24 || code.find_first_not_of("0123456789abcdef") != std::string::npos ||
+        !env_opt("TG_LIVE_DIR") || !env_opt(kPassphraseEnv))
+        return skip("use tools/validate_live.sh --file PATH");
+    Config cfg;
+    if (auto s = credentials_or_skip(cfg)) return *s;
+    std::string stage = "local file";
+    try {
+        namespace fs = std::filesystem;
+        const auto size = fs::file_size(fixture);
+        if (!fs::is_regular_file(fixture) || !size || size > 64 * 1024 * 1024)
+            return fail("expected a regular file, 1 byte to 64 MiB");
+        stage = "login";
+        const auto opts = base_options(cfg, "routes.session");
+        cppgram::Client home(opts);
+        home.connect();
+        home.login_bot(cfg.bot_token);
+        const auto me = home.get_me();
+        if (!me.is_bot || me.username.empty()) return fail("bot identity missing");
+        cppgram::mtproto::SessionData saved;
+        if (!cppgram::mtproto::load_session_file(opts.session_path, saved) || !kDcAddresses.count(saved.dc_id))
+            return fail("authenticated DC unknown");
+        const int origin = saved.dc_id;
+        std::optional<Result> result;
+        bool started = false;
+        home.on_message(cppgram::filters::private_chat(), [&](cppgram::Client& c, const cppgram::Message& m) {
+            if (started || !release_check::matches(m, code) || !m.reply_to_id || *m.reply_to_id <= 0) return;
+            started = true;
+            try {
+                stage = "read replied document";
+                const auto messages = c.get_messages(m.chat, {*m.reply_to_id});
+                if (messages.size() != 1) throw std::runtime_error("missing reply");
+                const auto& doc = messages.front();
+                const auto dc = doc.media.dc_id;
+                if (doc.id != *m.reply_to_id || doc.chat.kind != m.chat.kind || doc.chat.id != m.chat.id ||
+                    doc.outgoing || doc.media.kind != cppgram::MediaKind::Document ||
+                    doc.media.size != static_cast<std::int64_t>(size) || !kDcAddresses.count(dc))
+                    throw std::runtime_error("wrong document");
+                std::unique_ptr<cppgram::Client> remote;
+                if (dc != origin) {
+                    stage = "connect file DC";
+                    auto target = base_options(cfg, "file.session");
+                    target.dc_id = dc;
+                    target.dc_ip = kDcAddresses.at(dc);
+                    remote = std::make_unique<cppgram::Client>(target);
+                    remote->connect();
+                    stage = "authorize file DC";
+                    const auto auth = c.export_authorization(dc);
+                    if (remote->import_authorization(auth.id, auth.bytes) != me.id)
+                        throw std::runtime_error("identity mismatch");
+                }
+                stage = "download on file DC";
+                const auto path = fs::path(cfg.live_dir) / "received.bin";
+                std::ofstream out;
+                out.exceptions(std::ios::badbit | std::ios::failbit);
+                out.open(path, std::ios::binary);
+                const auto route = (remote ? *remote : c).stream_document_on_file_dc(doc, out);
+                out.close();
+                stage = "compare document bytes";
+                if (route.file_dc != dc || fs::file_size(path) != size || !release_check::same_bytes(fixture, path, size))
+                    throw std::runtime_error("mismatch");
+                const std::string details = "home=" + std::to_string(origin) + " file=" + std::to_string(dc);
+                std::cout << "RESULT cross_dc: " << (remote ? "PASS" : "SKIP") << " - " << details
+                          << "\nRESULT cdn: " << (route.verified_cdn_bytes == size ? "PASS" : "SKIP")
+                          << " - dc=" << route.cdn_dc << " verified=" << route.verified_cdn_bytes << "/" << size
+                          << (route.cdn_dc == 0 ? " direct" : route.verified_cdn_bytes < size ? " fallback" : "")
+                          << std::endl;
+                result = pass(std::to_string(size) + " bytes matched the local file");
+            } catch (...) { result = fail(stage); }
+            c.stop();
+        });
+        stage = "wait for private reply";
+        std::cout << "In PRIVATE chat with @" << me.username
+                  << " send or forward the original document. REPLY to it within 3 minutes with:\n/cppgram_"
+                  << code << std::endl;
+        home.run();
+        home.disconnect();
+        return result.value_or(fail("no matching reply"));
+    } catch (...) { return fail(stage); }
+}
+
 Result test_private_roundtrip() {
     const auto code = env_or("CPPGRAM_PRIVATE_CODE");
     if (code.size() != 24 || code.find_first_not_of("0123456789abcdef") != std::string::npos ||
@@ -727,7 +812,7 @@ Result run_one(const TestEntry& t) {
 void usage() {
     std::cerr << "usage: cppgram_live_tests <test>\n  tests:";
     for (const auto& t : kTests) std::cerr << " " << t.name;
-    std::cerr << " all\n";
+    std::cerr << " private_roundtrip file_routes all\n";
 }
 
 }  // namespace
@@ -741,7 +826,10 @@ int main(int argc, char** argv) {
 
     std::vector<const TestEntry*> selected;
     static const TestEntry direct{"private_roundtrip", test_private_roundtrip};
-    if (which == direct.name) {
+    static const TestEntry routes{"file_routes", test_file_routes};
+    if (which == routes.name) {
+        selected.push_back(&routes);
+    } else if (which == direct.name) {
         selected.push_back(&direct);
     } else if (which == "all") {
         for (const auto& t : kTests) selected.push_back(&t);
