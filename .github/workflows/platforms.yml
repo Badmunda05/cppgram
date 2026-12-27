@@ -54,7 +54,7 @@ jobs:
           "$pwd/build/vcpkg_installed/x64-windows/bin" >> $env:GITHUB_PATH
           "CMAKE_TOOLCHAIN_FILE=$toolchain" >> $env:GITHUB_ENV
           "VCPKG_INSTALLED_DIR=$pwd/build/vcpkg_installed" >> $env:GITHUB_ENV
-          cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_TARGET_TRIPLET=x64-windows -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON "-DCMAKE_CXX_FLAGS=/utf-8 /bigobj"
+          cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_TARGET_TRIPLET=x64-windows -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON "-DCMAKE_CXX_FLAGS=/EHsc /utf-8 /bigobj"
       - name: Configure Unix Bot SDK
         if: runner.os != 'Windows'
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON
@@ -65,7 +65,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cmake -S tests/consumer/platform -B checks -A x64 -DCMAKE_CONFIGURATION_TYPES=MinSizeRel "-DCMAKE_PREFIX_PATH=$pwd/stage" "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED_DIR" -DVCPKG_MANIFEST_MODE=OFF -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_CXX_FLAGS=/utf-8 /bigobj"
+          cmake -S tests/consumer/platform -B checks -A x64 -DCMAKE_CONFIGURATION_TYPES=MinSizeRel "-DCMAKE_PREFIX_PATH=$pwd/stage" "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED_DIR" -DVCPKG_MANIFEST_MODE=OFF -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_CXX_FLAGS=/EHsc /utf-8 /bigobj"
       - name: Configure installed consumer on Unix
         if: runner.os != 'Windows'
         run: cmake -S tests/consumer/platform -B checks -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_PREFIX_PATH="$PWD/stage"
