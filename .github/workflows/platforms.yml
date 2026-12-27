@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/platforms.yml'
       - 'tests/consumer/platform/**'
+      - 'tools/tl_codegen/**'
+      - 'schema/SHA256SUMS.txt'
 
 permissions:
   contents: read
