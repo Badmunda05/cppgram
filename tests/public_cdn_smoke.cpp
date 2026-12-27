@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-#include "cppgram/mtproto/public_cdn.h"
+#include "cppgram/mtproto/public_cdn_pool.h"
+#include "connection_pool_test.hpp"
 #include <iostream>
 #include <sstream>
 
@@ -83,7 +84,47 @@ void run(Fixture& f,std::ostringstream& out) {
     api::download_file_cdn(master,[&](int dc)->Cdn&{check(dc==9,"CDN DC");return cdn;},
         api::document_location(42,17,{1}),f.data.size(),out);
 }
+struct PoolCdn : Cdn {
+    static inline int created = 0;
+    static inline int failures = 0;
+    PoolCdn(Master& master, int dc, int, int) : Cdn{master.f} {
+        check(dc == 9, "unexpected pool DC");
+        ++created;
+    }
+    tl::upload_CdnFile call(const fn::upload_getCdnFile& request) {
+        if (failures > 0) {
+            --failures;
+            throw ConnectionError("simulated disconnect");
+        }
+        return Cdn::call(request);
+    }
+};
+void pooled_downloads() {
+    Fixture f;
+    Master master{f};
+    api::cdn_detail::DownloadPool<Master, PoolCdn> pool(master, 1);
+    auto download = [&] {
+        std::ostringstream out;
+        pool.download(api::document_location(42,17,{1}), f.data.size(), out);
+        check(out.str() == std::string(f.data.begin(), f.data.end()), "pooled download mismatch");
+    };
+    f.direct = true;
+    download();
+    check(PoolCdn::created == 0, "direct download opened a CDN connection");
+    f.direct = false;
+    download();
+    PoolCdn::failures = 1;
+    download();
+    check(PoolCdn::created == 1 && pool.status().idle == 1, "CDN reuse");
+    PoolCdn::failures = 2;
+    rejects(download);
+    check(PoolCdn::failures == 0 && pool.status().idle == 0, "CDN retry limit");
+    download();
+    check(PoolCdn::created == 2 && pool.close_idle() == 1, "CDN replacement");
+}
 int main() {
+    pool_checks::run();
+    pooled_downloads();
     // NIST AES-256-CTR first-block known answer.
     auto hex=[](std::string_view s){Bytes b; for(std::size_t i=0;i<s.size();i+=2) b.push_back(static_cast<std::uint8_t>(std::stoi(std::string(s.substr(i,2)),nullptr,16)));return b;};
     check(aes_ctr_crypt(hex("6bc1bee22e409f96e93d7e117393172a"),

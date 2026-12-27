@@ -88,6 +88,43 @@ Start the example with `cppgram::async::Runner runner;` and `auto result = cppgr
 
 `defer` owns its callable by value, including move-only captures. Reference captures must remain valid until execution finishes. It checks cancellation before invoking the callable. A callable requiring one `std::stop_token` receives the enclosing token. Use `co_await cancellation_point()` between steps to throw `cppgram::errors::CancelledError` on a stop request. Tasks run inline on their current worker. Blocking work still occupies that worker, and cancellation is cooperative.
 
+### Connection pooling
+
+Pooling is opt-in and header-only. Include `<cppgram/connection_pool.hpp>` for
+`cppgram::DcConnectionPool<Session>`. Supply a factory that takes a positive DC ID and
+returns a fresh `std::unique_ptr<Session>` for that DC. Scope each pool to one account,
+authorization and proxy configuration. Never share a session file across concurrent clients.
+The factory can run concurrently and must return a session suitable for the requesting thread.
+
+- `auto lease = pool.acquire(dc);` gives exclusive access via `lease->`. Keep the lease alive
+  through the operation. Do not retain pointers or references after release.
+- The defaults are four slots overall, two per DC and 60 seconds of idle time.
+  At capacity, the oldest idle connection can be replaced. A busy limit throws
+  `cppgram::PoolBusy` immediately. In-flight creation counts against both limits.
+- Release during exception unwinding discards a connection. Call `lease.invalidate()`
+  if handling a broken transport inside the lease scope. The next acquisition can create
+  a replacement. Generic operations are never replayed.
+- Expired sessions close on acquisition or `prune()`. There is no cleanup thread.
+  `close_idle()` releases all unused slots. `status()` reports busy and idle counts.
+  Setting the idle timeout to zero disables retention.
+
+For repeated authenticated CDN downloads, include `<cppgram/mtproto/public_cdn_pool.h>`:
+
+```cpp
+// master is an authenticated MtSession for this file DC and outlives downloads.
+cppgram::PoolOptions limits;
+limits.max_total = 2;
+limits.max_per_dc = 1;
+cppgram::mtproto::public_api::CdnDownloadPool downloads(master, api_id, limits);
+downloads.download(location, size, temporary_output);
+```
+
+Keep the same pool across downloads and use it serially. Only dedicated CDN connections
+are reused. Publish temporary output only after success. The first read on a reused
+CDN session can reconnect once on a connection error. This standalone CDN path
+connects directly and does not inherit ClientOptions proxies. Existing Client calls
+and the one-shot download helper remain unchanged.
+
 ### Multiple accounts
 
 Use [AccountManager](guides/MULTI_ACCOUNT.md) with the full MTProto client to register separate sessions, select a client, inspect connection status and release idle clients. Include `<cppgram/account_manager.hpp>` only where needed.
