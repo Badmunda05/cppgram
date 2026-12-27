@@ -658,8 +658,10 @@ private:
             h << "    void serialize(TlWriter& tlw) const;\n";
             h << "    static types::" << d.name << " read_body(TlReader& rv);\n";
             h << "};\n\n";
+            // Both bodies allocate temporary names. Preserve the pinned read-first order.
+            const auto reader = read_body_impl(d, qualified);
             impls.push_back("void " + qualified + "::serialize(TlWriter& tlw) const {\n" + serialize_body(d, "    ") +
-                            "}\n\n" + read_body_impl(d, qualified));
+                            "}\n\n" + reader);
             return;
         }
         h << "struct " << d.name << " {\n";
@@ -671,9 +673,10 @@ private:
         h << "    void serialize(TlWriter& tlw) const;\n";
         h << "    static Result read_result(TlReader& rv);\n";
         h << "};\n\n";
+        const auto result_reader = read_expr(d.result, "rv", false);
         impls.push_back("void " + qualified + "::serialize(TlWriter& tlw) const {\n" + serialize_body(d, "    ") +
                         "}\n\n" + "functions::" + d.name + "::Result " + qualified + "::read_result(TlReader& rv) {\n" +
-                        "    return " + read_expr(d.result, "rv", false) + ";\n}\n\n");
+                        "    return " + result_reader + ";\n}\n\n");
     }
 
     // Generic (class template) bodies that name concrete TL types go through these helpers. Clang checks a

@@ -38,8 +38,8 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           test "$(uname -m)" = arm64
-          brew install nlohmann-json gcc
-          cxx=$(ls "$(brew --prefix gcc)"/bin/g++-[0-9]* | head -1)
+          brew install nlohmann-json gcc@15
+          cxx=$(ls "$(brew --prefix gcc@15)"/bin/g++-[0-9]* | head -1)
           test -x "$cxx"
           echo "CXX=$cxx" >> "$GITHUB_ENV"
           echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
@@ -85,6 +85,7 @@ jobs:
         with:
           persist-credentials: false
       - run: cmake -S . -B build -G Ninja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=ON
+      - run: make tl-generate schema-check BUILD_DIR=build BUILD_TYPE=MinSizeRel
       - run: cmake --build build --parallel 1 --target cppgram_async_test cppgram_features_test public_cdn_smoke
       - run: build/tests/cppgram_async_test
       - run: build/tests/cppgram_features_test
