@@ -1,5 +1,7 @@
 # CppGram 2.0.0
 
+[Release readiness](docs/release/READINESS.md) · [Build and verify packages](HOW_TO_RELEASE.md)
+
 CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP requests, long polling and webhooks. Use the MTProto client for native sessions, updates and file transfers.
 
 | Interface | CMake target | Where to start |

@@ -1,0 +1,41 @@
+name: Private release rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [review/reliability-20261222]
+    paths:
+      - '.github/workflows/private-preflight.yml'
+      - 'tools/release_preflight.sh'
+      - 'tools/verify_sdk_deb.sh'
+      - 'tools/cppinstall'
+      - 'tools/package_release.py'
+      - 'tools/verify_release.sh'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 110
+    steps:
+      - name: Install native build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential python3 cmake ninja-build pkg-config libcurl4-openssl-dev libmbedtls-dev libsodium-dev libsqlite3-dev zlib1g-dev nlohmann-json3-dev libgtest-dev unzip zstd
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source, run offline tests and consume extracted SDK
+        run: |
+          git config --global --add safe.directory "$PWD"
+          JOBS=2 bash tools/release_preflight.sh
+      - name: Retain verified source only
+        uses: actions/upload-artifact@v4
+        with:
+          name: cppgram-source-review
+          path: |
+            dist/rehearsal/*/*-source.zip
+            dist/rehearsal/*/*-source.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

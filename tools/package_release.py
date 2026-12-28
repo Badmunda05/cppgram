@@ -34,7 +34,7 @@ EXCLUDED_DIRS.update({
 })
 EXCLUDED_DIR_PATTERNS = ["build-*", "backup_*", "backup-*"]
 EXCLUDED_FILE_PATTERNS = [
-    "*.session", "*.session-journal", "*.session-wal", "*.session-shm", "*.db", "*.db-*", "*.sqlite", "*.sqlite3",
+    "*.deb", "*.rpm", "*.part", "*.part.meta", "*.session", "*.session-journal", "*.session-wal", "*.session-shm", "*.db", "*.db-*", "*.sqlite", "*.sqlite3",
     "*.log", "*.rss", "*.o", "*.obj", "*.a", "*.so", "*.so.*", "*.dylib", "*.dll", "*.exe", "*.tmp", "*~", "*.orig",
     "*.rej", "*.swp", "*.pyc", "*.zip", "*.tar", "*.tar.gz", "*.gz", "*.core", "*.profraw", "*.gcda", "*.gcno",
     "*.pem", "*.key", "*.p12", "*.pfx", "compile_commands.json", ".DS_Store", "Thumbs.db",

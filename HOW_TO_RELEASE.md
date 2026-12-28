@@ -2,6 +2,24 @@
 
 Use a clean Git checkout. Keep the schema cache outside the repository. Review the [license scope](docs/independence/CURRENT_LICENSE_SCOPE.md) and the [release checklist](docs/release/PUBLICATION-CHECKLIST.md).
 
+## Private rehearsal
+
+On a clean native Debian 13 checkout with the build dependencies listed in
+[the rehearsal workflow](.github/workflows/private-preflight.yml), run
+`JOBS=1 bash tools/release_preflight.sh`. Allow disk space for a fresh extracted
+tree and a full test build. The script uses the commit timestamp and compares
+two source ZIPs. It builds the extracted ZIP, runs CTest, packages the static SDK
+and compiles two consumers against an unpacked .deb without sudo. Successful
+runs place both packages and their individual SHA-256 files under
+`dist/rehearsal/<commit>/`. Run this again for the exact commit being considered.
+
+CI retains only the source ZIP and its checksum for 14 days in the private repository.
+It does not publish a tag, a public release or the compiled SDK. To check an existing
+combined package, run `bash tools/verify_sdk_deb.sh /path/to/package.deb`.
+See the [readiness report](docs/release/READINESS.md) for scope and open questions.
+
+## Individual checks
+
 ```bash
 bash tools/check_version.sh
 cmake -S . -B build-host -DCPPGRAM_GENERATOR_ONLY=ON

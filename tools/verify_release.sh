@@ -68,7 +68,7 @@ else
     status=1
 fi
 
-bad="$(cd "$ROOT_DIR" && find . \( -path './build*' -o -name '*.session' -o -name '*.session-journal' -o -name '*.db' \
+bad="$(cd "$ROOT_DIR" && find . \( -path './build*' -o -name '*.deb' -o -name '*.rpm' -o -name '*.part' -o -name '*.part.meta' -o -name '*.session' -o -name '*.session-journal' -o -name '*.db' \
     -o -name '*.sqlite' -o -name '*.log' -o -name '*.o' -o -name '*.a' -o -name '*.so' -o -name '.env' -o -name '*.key' \
     -o -name '*.pem' -o -name 'compile_commands.json' \) -print | head -20)"
 if [ -z "$bad" ]; then
