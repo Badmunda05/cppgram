@@ -25,3 +25,23 @@ unset TG_API_ID TG_API_HASH TG_SESSION
 ```
 
 Replace group_username with your test group's username. The PCM input must be headerless signed 16-bit little-endian stereo at 96 kHz. NTgCalls reads the local file directly. The example leaves at end of stream, on Ctrl+C or on playback error. If the process is killed, check the call manually. Verify sound with a second participant. A connected transport alone cannot establish that others heard audio.
+
+## Check audio across six sources
+
+Run `JOBS=1 bash examples/live_tests/ntgcalls/voice.sh` first. This runs a simulated
+six-source sequence and prepares each local PCM input individually with the installed
+library. It does not join Telegram. Python 3 generates temporary signals. No microphone
+or music file is needed.
+
+For the optional live check, use a separate signed-in CppGram user session you
+control, with owner-only permissions. Stop any other client using that session.
+Use an active, consenting test group as above, with a second participant listening.
+Run `JOBS=1 bash examples/live_tests/ntgcalls/voice.sh --live`. Enter credentials
+only in that local terminal. The assistant joins unmuted and switches sources five
+times in one call. Each four-second input contains one to six short beeps in order.
+The script leaves on completion and removes temporary PCM files. After a timeout
+or interruption verify the assistant has left.
+
+A transport PASS means six local end events and a successful leave. Only report
+listener PASS if the second participant confirms all six groups. This diagnostic
+does not reproduce ShizuMusic's decoder, queue or long-duration playback.

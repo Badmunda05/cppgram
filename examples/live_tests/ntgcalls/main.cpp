@@ -20,15 +20,24 @@ std::string required(const char* key) {
 
 int main(int argc, char** argv) {
     const bool check = argc == 3 && std::string_view(argv[1]) == "--check";
-    if (!check && (argc != 4 || std::string_view(argv[1]) != "--live")) {
-        std::cerr << "Usage: cppgram_ntgcalls --check input.pcm | --live group_username input.pcm\n";
+    const bool six = argc == 4 && std::string_view(argv[1]) == "--six";
+    if (!six && !check && (argc != 4 || std::string_view(argv[1]) != "--live")) {
+        std::cerr << "Usage: cppgram_ntgcalls --check input.pcm | --live group_username input.pcm | --six group_username pcm_directory\n";
         return 2;
     }
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);
     const char* stage = "read a local stereo s16le PCM file";
     try {
-        auto path = std::filesystem::canonical(argv[argc-1]);
+        const auto input = std::filesystem::canonical(argv[argc-1]);
+        auto track = [&](int n) { return six ? input / (std::to_string(n) + ".pcm") : input; };
+        if (six) {
+            for (int n = 1; n <= 6; ++n) {
+                if (!std::filesystem::is_regular_file(track(n)) || std::filesystem::file_size(track(n)) != 4 * 384000)
+                    throw std::runtime_error("expected six four-second clips");
+            }
+        }
+        auto path = track(1);
         if (!std::filesystem::is_regular_file(path) || !std::ifstream(path, std::ios::binary))
             throw std::runtime_error("bad input");
         auto size = std::filesystem::file_size(path);
@@ -66,9 +75,27 @@ int main(int argc, char** argv) {
         stage = "play audio";
         try {
             std::cout << "Connected. Ctrl+C to leave.\n" << std::flush;
-            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(size / 384000 + 30);
-            while (!interrupted && !engine.wait_for_end()) {
-                if (std::chrono::steady_clock::now() > deadline) throw std::runtime_error("missing EOF");
+            const int count = six ? 6 : 1;
+            for (int n = 1; n <= count && !interrupted; ++n) {
+                const auto start = std::chrono::steady_clock::now();
+                if (n > 1) {
+                    stage = "switch audio source";
+                    engine.next_file(track(n).string());
+                }
+                stage = "play audio";
+                std::cout << "Playing " << n << "/" << count << std::endl;
+                const auto deadline = start + std::chrono::seconds(size / 384000 + 30);
+                while (!interrupted && !engine.wait_for_end()) {
+                    if (std::chrono::steady_clock::now() > deadline) throw std::runtime_error("missing EOF");
+                }
+                if (interrupted) break;
+                const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - start).count();
+                std::cout << "EOF " << n << "/" << count << " after " << elapsed << " ms" << std::endl;
+                if (six && elapsed < 1000) {
+                    stage = "verify playback duration (early EOF)";
+                    throw std::runtime_error("early EOF");
+                }
             }
         } catch (...) {
             try { session.leave(); } catch (...) { std::cerr << "Check the assistant's call status.\n"; }
@@ -77,6 +104,8 @@ int main(int argc, char** argv) {
         stage = "leave voice chat";
         session.leave();
         client.disconnect();
+        if (interrupted) return 130;
+        if (six) std::cout << "RESULT voice_transport: PASS - 6 EOF events, left call. Listener check required.\n";
         return 0;
     } catch (...) {
         std::cerr << "Could not " << stage << ".\n";

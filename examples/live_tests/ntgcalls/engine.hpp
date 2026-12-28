@@ -30,7 +30,8 @@ class Engine final : public cppgram::GroupCallVoiceEngine {
     bool started_ = false, stopped_ = false;
     std::int64_t chat_;
     std::int32_t source_ = 0;
-    std::string file_, params_;
+    std::list<std::string> files_;
+    std::string params_;
     char* payload_ = nullptr;
     ntg_audio_description_struct audio_{};
     uintptr_t handle_;
@@ -70,7 +71,7 @@ class Engine final : public cppgram::GroupCallVoiceEngine {
         self.event_.notify_all();
     }
 public:
-    Engine(int64_t chat, std::string file) : chat_(chat), file_(std::move(file)), handle_(ntg_init()) {
+    Engine(int64_t chat, std::string file) : chat_(chat), files_{std::move(file)}, handle_(ntg_init()) {
         if (!handle_) throw std::runtime_error("NTgCalls init failed");
         if (ntg_on_connection_change(handle_, network, this) < 0 || ntg_on_stream_end(handle_, end, this) < 0) {
             ntg_destroy(handle_);
@@ -92,15 +93,30 @@ public:
             json["ssrc"] < INT32_MIN || json["ssrc"] > UINT32_MAX || json["ssrc"] == 0)
             throw std::runtime_error("invalid audio source");
         source_ = static_cast<int32_t>(json["ssrc"].get<int64_t>());
+        attach();
+        return payload_;
+    }
+    void next_file(std::string path) {
+        {
+            std::lock_guard guard(mutex_);
+            if (stopped_ || !connected_ || failed_ || !ended_ || files_.size() >= 6)
+                throw std::logic_error("cannot switch source");
+            ended_ = false;
+        }
+        files_.push_back(std::move(path));
+        attach();
+    }
+private:
+    void attach() {
         audio_.mediaSource = NTG_FILE;
-        audio_.input = file_.data();
+        audio_.input = files_.back().data();
         audio_.sampleRate = 96000;
         audio_.channelCount = 2;
         ntg_media_description_struct media{};
         media.microphone = &audio_;
         run("source failed", [&](auto f){ return ntg_set_stream_sources(handle_, chat_, NTG_STREAM_CAPTURE, media, f); });
-        return payload_;
     }
+public:
     int32_t audio_source() const override { return source_; }
     void apply_connection(std::string_view params) override {
         params_ = params;

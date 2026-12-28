@@ -8,6 +8,7 @@ namespace {
 ntg_connection_callback change;
 ntg_stream_callback ended;
 void* context;
+int sources = 0;
 int stops = 0;
 int destroys = 0;
 int mode = 0;
@@ -30,7 +31,8 @@ int ntg_set_stream_sources(uintptr_t, int64_t, ntg_stream_mode_enum m,
                            ntg_media_description_struct d, ntg_async_struct f) {
     CHECK(m == NTG_STREAM_CAPTURE && d.microphone && d.microphone->mediaSource == NTG_FILE);
     CHECK(d.microphone->channelCount == 2 && d.microphone->sampleRate == 96000);
-    CHECK(std::string(d.microphone->input) == "local file.pcm");
+    ++sources;
+    CHECK(std::string(d.microphone->input) == (sources == 1 ? "local file.pcm" : std::to_string(sources) + ".pcm"));
     if (mode == 2) *f.errorCode = -1;
     return complete(f);
 }
@@ -46,6 +48,7 @@ int ntg_stop(uintptr_t, int64_t, ntg_async_struct f) { ++stops; return complete(
 }
 int main() {
     for (mode = 0; mode < 4; ++mode) {
+        sources = 0;
         bool failed = false;
         try {
             voice_example::Engine engine(42, "local file.pcm");
@@ -54,6 +57,14 @@ int main() {
             engine.apply_connection("connection");
             ended(1, 42, NTG_STREAM_AUDIO, NTG_STREAM_MICROPHONE, context);
             CHECK(engine.wait_for_end());
+            for (int n = 2; n <= 6; ++n) {
+                engine.next_file(std::to_string(n) + ".pcm");
+                bool refused = false;
+                try { engine.next_file("early.pcm"); } catch (const std::logic_error&) { refused = true; }
+                CHECK(refused);
+                ended(1, 42, NTG_STREAM_AUDIO, NTG_STREAM_MICROPHONE, context);
+                CHECK(engine.wait_for_end() && sources == n);
+            }
             engine.stop();
             engine.stop();
         } catch (const std::runtime_error&) { failed = true; }
