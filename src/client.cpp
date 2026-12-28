@@ -1542,12 +1542,14 @@ std::shared_ptr<tl::InputFile> Client::upload(const std::string& path, std::stri
             req.file_total_parts = static_cast<std::int32_t>(parts);
             req.bytes = std::move(chunk);
             stored = call_with_part_retry(req);
+            chunk = std::move(req.bytes); // reuse capacity after the synchronous upload
         } else {
             fn::upload_saveFilePart req;
             req.file_id = file_id;
             req.file_part = static_cast<std::int32_t>(i);
             req.bytes = std::move(chunk);
             stored = call_with_part_retry(req);
+            chunk = std::move(req.bytes); // reuse capacity after the synchronous upload
         }
         if (!stored) {
             throw errors::FileTransferError("server did not store upload part " + std::to_string(i) + " of " + path);

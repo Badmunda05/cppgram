@@ -74,8 +74,15 @@ void direct_remaining(Master& master, const std::shared_ptr<tl::InputFileLocatio
         auto* f=std::get_if<ty::upload_file>(&result.value);
         require(f && f->bytes.size()==std::min(size-aligned,upload_part_size), "invalid master download reply");
         const auto skip=static_cast<std::size_t>(offset-aligned);
-        Bytes remainder(f->bytes.begin()+skip,f->bytes.end());
-        output(out,remainder); offset=aligned+f->bytes.size();
+        if (skip == 0) {
+            output(out,f->bytes);
+        } else {
+            // Only the first fallback chunk can start inside an aligned part.
+            out.write(reinterpret_cast<const char*>(f->bytes.data()+skip),
+                      static_cast<std::streamsize>(f->bytes.size()-skip));
+            if (!out) throw std::runtime_error("download output write failed");
+        }
+        offset=aligned+f->bytes.size();
     }
 }
 

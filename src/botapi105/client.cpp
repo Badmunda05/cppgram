@@ -170,6 +170,7 @@ json Client::call(const char* method, const json& body, const std::vector<FileUp
         request.json_body = body.dump();
     } else {
         request.multipart = true;
+        request.parts.reserve(body.size() + uploads.size());
         for (const auto& item : body.items()) {
             MultipartPart part;
             part.name = item.key();

@@ -408,6 +408,9 @@ if(CPPGRAM_BUILD_BOTAPI105)
         src/botapi105/bot.cpp)
     add_library(cppgram_botapi105 ${CPPGRAM_COMPONENT_LIB_TYPE} ${CPPGRAM_BOTAPI105_SOURCES})
     cppgram_configure_component(cppgram_botapi105)
+    if(CPPGRAM_UNITY_BUILD)
+        set_target_properties(cppgram_botapi105 PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+    endif()
     set_target_properties(cppgram_botapi105 PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
     target_link_libraries(cppgram_botapi105 PUBLIC
         Threads::Threads

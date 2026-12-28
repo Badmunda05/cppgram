@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 // libcurl transport for the independent Bot API 10.5 layer. Built against mbedTLS; OpenSSL is not used.
 // TLS verification is always on (peer and host). There is no option to disable it.
+#include <algorithm>
 #include <atomic>
+#include <cstring>
+#include <cstdint>
+#include <limits>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -42,9 +46,37 @@ private:
     CURL* handle_;
 };
 
+// The request owns these bytes for the entire synchronous perform, including rewinds.
+struct UploadCursor {
+    const std::string& bytes;
+    std::size_t offset = 0;
+};
+
+std::size_t read_part(char* dst, std::size_t size, std::size_t count, void* user) noexcept {
+    auto& cursor = *static_cast<UploadCursor*>(user);
+    const auto n = (std::min)(size * count, cursor.bytes.size() - cursor.offset);
+    if (n) std::memcpy(dst, cursor.bytes.data() + cursor.offset, n);
+    cursor.offset += n;
+    return n;
+}
+
+int seek_part(void* user, curl_off_t offset, int origin) noexcept {
+    auto& cursor = *static_cast<UploadCursor*>(user);
+    if (origin != SEEK_SET || offset < 0 || static_cast<std::uintmax_t>(offset) > cursor.bytes.size())
+        return CURL_SEEKFUNC_CANTSEEK;
+    cursor.offset = static_cast<std::size_t>(offset);
+    return CURL_SEEKFUNC_OK;
+}
+
+void require_mime(CURLcode rc) {
+    if (rc != CURLE_OK) throw TransportError("cannot prepare multipart data");
+}
+
 class MimeHandle {
 public:
-    explicit MimeHandle(CURL* easy) : mime_(curl_mime_init(easy)) {}
+    explicit MimeHandle(CURL* easy) : mime_(easy ? curl_mime_init(easy) : nullptr) {
+        if (easy && !mime_) throw TransportError("cannot allocate multipart data");
+    }
     ~MimeHandle() {
         if (mime_ != nullptr) {
             curl_mime_free(mime_);
@@ -122,6 +154,7 @@ void configure(CURL* h, const std::string& url, const TransportOptions& options,
                std::chrono::seconds connect_timeout, std::chrono::seconds total_timeout,
                const std::atomic<bool>& cancel) {
     curl_easy_setopt(h, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(h, CURLOPT_MAXCONNECTS, 2L);
 #ifdef CURLOPT_PROTOCOLS_STR
     const char* protocols = options.allow_plain_http ? "http,https" : "https";
     curl_easy_setopt(h, CURLOPT_PROTOCOLS_STR, protocols);
@@ -154,8 +187,13 @@ public:
         if (cancel.load()) {
             throw CancelledError("request cancelled");
         }
-        EasyHandle easy;
-        CURL* h = easy.get();
+        auto easy = acquire();
+        auto response = perform_send(easy->get(), request, cancel);
+        recycle(std::move(easy));
+        return response;
+    }
+
+    HttpResponse perform_send(CURL* h, const HttpRequest& request, const std::atomic<bool>& cancel) {
         std::string body;
         BodySink sink{&body, request.max_response_bytes};
         configure(h, request.url, options_, request.connect_timeout, request.total_timeout, cancel);
@@ -163,17 +201,30 @@ public:
         curl_easy_setopt(h, CURLOPT_WRITEDATA, &sink);
 
         SlistHandle headers;
-        MimeHandle mime(h);
+        std::vector<UploadCursor> cursors;
+        MimeHandle mime(request.multipart ? h : nullptr);
+        struct Reset {
+            CURL* handle;
+            ~Reset() { curl_easy_reset(handle); }
+        } reset{h}; // detach callbacks and data before the request objects are destroyed
         if (request.multipart) {
+            cursors.reserve(request.parts.size()); // callback pointers must stay stable
             for (const auto& part : request.parts) {
                 curl_mimepart* p = curl_mime_addpart(mime.get());
-                curl_mime_name(p, part.name.c_str());
-                curl_mime_data(p, part.data.data(), part.data.size());
+                if (!p) throw TransportError("cannot allocate multipart field");
+                require_mime(curl_mime_name(p, part.name.c_str()));
                 if (part.is_file) {
-                    curl_mime_filename(p, part.filename.c_str());
+                    if (part.data.size() > static_cast<std::uintmax_t>((std::numeric_limits<curl_off_t>::max)()))
+                        throw TransportError("multipart file too large");
+                    cursors.push_back({part.data});
+                    require_mime(curl_mime_data_cb(p, static_cast<curl_off_t>(part.data.size()),
+                                                   read_part, seek_part, nullptr, &cursors.back()));
+                    require_mime(curl_mime_filename(p, part.filename.c_str()));
                     if (!part.content_type.empty()) {
-                        curl_mime_type(p, part.content_type.c_str());
+                        require_mime(curl_mime_type(p, part.content_type.c_str()));
                     }
+                } else {
+                    require_mime(curl_mime_data(p, part.data.data(), part.data.size()));
                 }
             }
             curl_easy_setopt(h, CURLOPT_MIMEPOST, mime.get());
@@ -210,8 +261,8 @@ public:
         if (!out) {
             throw TransportError("cannot open the download destination");
         }
-        EasyHandle easy;
-        CURL* h = easy.get();
+        auto easy = acquire();
+        CURL* h = easy->get();
         configure(h, url, options_, std::chrono::seconds(10), total_timeout, cancel);
         FileSink sink{&out, 0, max_bytes};
         curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, write_file);
@@ -238,11 +289,34 @@ public:
             std::filesystem::remove(partial, ignored);
             throw TransportError("download failed, HTTP " + std::to_string(status));
         }
+        if (!out) {
+            std::filesystem::remove(partial, ignored);
+            throw TransportError("cannot finish writing the download");
+        }
         std::filesystem::rename(partial, destination);
+        curl_easy_reset(h);
+        recycle(std::move(easy));
     }
 
 private:
+    // Keep one warm handle per transport. Never wait for a long poll to finish.
+    std::unique_ptr<EasyHandle> acquire() {
+        {
+            std::lock_guard lock(mutex_);
+            if (idle_) return std::move(idle_);
+        }
+        return std::make_unique<EasyHandle>();
+    }
+
+    void recycle(std::unique_ptr<EasyHandle> easy) {
+        // Only successful requests with reset handles reach this point.
+        std::lock_guard lock(mutex_);
+        if (!idle_) idle_ = std::move(easy);
+    }
+
     TransportOptions options_;
+    std::mutex mutex_;
+    std::unique_ptr<EasyHandle> idle_;
 };
 
 }  // namespace

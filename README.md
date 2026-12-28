@@ -189,3 +189,35 @@ directly from its file DC with CDN disabled and compares every byte. This checks
 agreement between downloads. Use `--file PATH` for comparison with a local original.
 A zero count for a route means it is still unverified. Forwarding an existing document
 preserves the opportunity to test another DC, but Telegram decides the actual route.
+
+### Small Linux deployments and HTTP performance
+
+Keep a single Bot API client alive for repeated calls. Each curl transport retains at most
+one idle handle with a two-connection cache. Overlapping requests use separate handles.
+The transport reads multipart files directly from the request's existing buffers during
+the synchronous send, including rewinds. The high-level request still holds the file in memory.
+
+For a clean Bot API SDK build on a development machine, try the optional unity build:
+
+```bash
+cmake -S . -B build-bot-fast -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON -DCPPGRAM_UNITY_BUILD=ON
+cmake --build build-bot-fast --target cppgram_botapi105 --parallel 1
+```
+
+Unity builds can increase compiler peak memory and the cost of rebuilding one changed source.
+Leave unity off on memory-limited builders. Reuse the installed SDK for subsequent bot
+builds. ShizuMusic and other voice clients still need the full MTProto build.
+Compile outside the runtime container when practical and deploy compatible binaries with
+their runtime libraries. Measure the complete bot under load before choosing a hosting plan.
+
+To check the HTTP transport on Linux with Python 3, C++20 and libcurl development headers:
+
+```bash
+mkdir -p build
+g++ -std=c++20 -Os -pthread -Iinclude bench/http_loopback.cpp src/botapi105/transport_curl.cpp -lcurl -o build/http_loopback
+python3 bench/http_loopback.py build/http_loopback
+```
+
+The local server checks JSON, a 16 MiB binary multipart upload, a download, simultaneous
+calls, cancellation and response limits. Timings are in microseconds. Peak RSS is for the
+client process in KiB. This uses loopback HTTP only, without Telegram, TLS or credentials.

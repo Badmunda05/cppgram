@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/platforms.yml'
       - 'tests/consumer/platform/**'
+      - 'bench/http_loopback.*'
+      - 'src/botapi105/transport_curl.cpp'
       - 'examples/live_tests/live_tests.cpp'
       - 'examples/live_tests/route_scan*'
       - 'tools/validate_live.sh'
@@ -60,7 +62,7 @@ jobs:
           cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_TARGET_TRIPLET=x64-windows -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON "-DCMAKE_CXX_FLAGS=/EHsc /utf-8 /bigobj"
       - name: Configure Unix Bot SDK
         if: runner.os != 'Windows'
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DCPPGRAM_BUILD_FULL=OFF -DCPPGRAM_BUILD_BOTAPI105=ON -DCPPGRAM_UNITY_BUILD=${{ runner.os == 'Linux' && 'ON' || 'OFF' }}
       - name: Build and install Bot SDK
         run: cmake --build build --target cppgram_botapi105 --config MinSizeRel --parallel 2
       - run: cmake --install build --config MinSizeRel --prefix stage
@@ -75,6 +77,12 @@ jobs:
       - run: cmake --build checks --config MinSizeRel --parallel 2
       - name: Test installed SDK, coroutine cancellation and connection pooling
         run: ctest --test-dir checks -C MinSizeRel --no-tests=error --output-on-failure --verbose
+
+      - name: Check HTTP reuse, multipart bytes and parallel requests on loopback
+        if: runner.os == 'Linux'
+        run: |
+          g++ -std=c++20 -Os -pthread -Iinclude bench/http_loopback.cpp src/botapi105/transport_curl.cpp -lcurl -o build/http_loopback
+          python3 bench/http_loopback.py build/http_loopback
 
   arm-full:
     name: Full MTProto offline checks / Linux ARM64
