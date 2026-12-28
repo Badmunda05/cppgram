@@ -293,7 +293,12 @@ public:
             std::filesystem::remove(partial, ignored);
             throw TransportError("cannot finish writing the download");
         }
-        std::filesystem::rename(partial, destination);
+        try {
+            std::filesystem::rename(partial, destination);
+        } catch (...) {
+            std::filesystem::remove(partial, ignored);
+            throw;
+        }
         curl_easy_reset(h);
         recycle(std::move(easy));
     }

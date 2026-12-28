@@ -221,3 +221,17 @@ python3 bench/http_loopback.py build/http_loopback
 The local server checks JSON, a 16 MiB binary multipart upload, a download, simultaneous
 calls, cancellation and response limits. Timings are in microseconds. Peak RSS is for the
 client process in KiB. This uses loopback HTTP only, without Telegram, TLS or credentials.
+
+### Linux stability checks
+
+Run `bash tools/check_stability.sh` with Python 3, g++ (C++20) and libcurl
+development headers installed. Run `bash tools/check_stability.sh --sanitize`
+to enable address, leak and undefined behavior checks. Use a Linux environment
+that allows LeakSanitizer to inspect its process. No bot credentials are required.
+
+The suite runs the HTTP benchmark and checks 16,000 pool acquisition attempts across
+eight workers, 1,000 HTTP requests across four workers and 20 interrupted downloads
+followed by fresh successful requests. PoolBusy is expected under contention.
+It checks that every session is released, failed downloads preserve the destination
+and failed renames leave no partial file. The disconnects use a local HTTP server.
+Live Telegram reconnect and CDN routing require separate live tests.

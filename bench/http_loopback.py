@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 released = threading.Event()
 waiting = threading.Event()
 connections = 0
+stress = "--stress" in sys.argv
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -31,12 +32,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if stress and self.path == "/truncated":
+            self.send_response(200)
+            self.send_header("Content-Length", "15")
+            self.end_headers()
+            self.wfile.write(b"short")
+            self.close_connection = True
+            return
         if self.path != "/file":
             return self.send_error(400)
         self.respond(b"xyz")
 
     def do_POST(self):
         data = self.rfile.read(int(self.headers["Content-Length"]))
+        if stress and self.path == "/echo":
+            return self.respond(data)
         if self.path == "/upload":
             boundary = b"--" + self.headers.get_boundary().encode()
             parts = [p.split(b"\r\n\r\n", 1)[1][:-2] for p in data.split(boundary)[1:-1]]
@@ -59,8 +69,8 @@ class Handler(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, tempfile.TemporaryDirectory() as work:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     subprocess.run([os.path.abspath(sys.argv[1]), str(server.server_port)], cwd=work, check=True,
-                   env=dict(os.environ, NO_PROXY="*", no_proxy="*"), timeout=30)
+                   env=dict(os.environ, NO_PROXY="*", no_proxy="*"), timeout=120 if stress else 30)
     server.shutdown()
     print("tcp_connections_total=", connections)
-    if "--baseline" not in sys.argv and not 2 <= connections <= 4:
+    if not stress and "--baseline" not in sys.argv and not 2 <= connections <= 4:
         raise SystemExit("expected reuse and independent overlapping requests")

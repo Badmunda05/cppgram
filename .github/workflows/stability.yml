@@ -1,0 +1,25 @@
+name: Linux stability checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [review/reliability-20261222]
+    paths:
+      - '.github/workflows/stability.yml'
+      - 'tools/check_stability.sh'
+      - 'bench/stability.cpp'
+      - 'bench/http_loopback.*'
+      - 'include/cppgram/connection_pool.hpp'
+      - 'src/botapi105/transport_curl.cpp'
+permissions:
+  contents: read
+jobs:
+  sanitizers:
+    name: Pool and HTTP stress with ASan, LSan and UBSan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+      - run: bash tools/check_stability.sh --sanitize
