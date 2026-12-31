@@ -45,3 +45,17 @@ or interruption verify the assistant has left.
 A transport PASS means six local end events and a successful leave. Only report
 listener PASS if the second participant confirms all six groups. This diagnostic
 does not reproduce ShizuMusic's decoder, queue or long-duration playback.
+
+## Diagnose lookup before joining
+
+Run `JOBS=1 bash examples/live_tests/ntgcalls/voice.sh --probe` with the same
+signed-in user session. Enter the public group username, with or without @.
+The probe makes Telegram requests but does not join a group, enter a call or
+send audio. No new session is needed if assistant_session passes.
+
+Check the group username and access if resolution fails. For membership UNKNOWN,
+verify manually in Telegram. For no usable reference, confirm that the correct
+group has a running voice chat and that the assistant can see it. A scheduled
+call must be started. Exit 3 means the probe did not find a suitable call or
+the account was reported absent. A successful lookup cannot prove speaking
+rights or audibility. Run --live only in an authorized test call.

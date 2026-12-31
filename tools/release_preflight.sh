@@ -26,6 +26,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
     -DCPPGRAM_BUILD_BOTAPI105_WEBHOOK=ON -DCPPGRAM_WEBHOOK_POSIX=ON \
     -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=ON
 cmake --build build --parallel "${JOBS:-1}"
+bash -n examples/live_tests/ntgcalls/voice.sh
 ctest --test-dir build --output-on-failure --no-tests=error --timeout 600
 sha256sum -c --quiet schema/SHA256SUMS.txt
 bash tools/cppinstall build

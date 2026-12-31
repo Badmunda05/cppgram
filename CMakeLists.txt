@@ -520,6 +520,11 @@ endif()
 
 if(ENABLE_TESTS)
     enable_testing()
+    if(CPPGRAM_BUILD_FULL)
+        add_executable(cppgram_voice_probe_test examples/live_tests/ntgcalls/probe_test.cpp)
+        target_link_libraries(cppgram_voice_probe_test PRIVATE cppgram)
+        add_test(NAME voice_lookup_offline COMMAND cppgram_voice_probe_test)
+    endif()
     add_subdirectory(tests)
 endif()
 

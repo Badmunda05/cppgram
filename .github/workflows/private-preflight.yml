@@ -8,6 +8,7 @@ on:
       - 'tools/release_preflight.sh'
       - 'tools/verify_sdk_deb.sh'
       - 'tools/cppinstall'
+      - 'examples/live_tests/ntgcalls/**'
       - 'tools/package_release.py'
       - 'tools/verify_release.sh'
 permissions:

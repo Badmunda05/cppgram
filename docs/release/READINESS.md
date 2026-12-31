@@ -17,6 +17,13 @@ to assess source and package checks. A green build does not authorize publicatio
   Three further documents matched direct reads. All used DC5. Cross-DC and
   CDN redirects were skipped. Repeat live checks on the final candidate.
 
+- The [earlier source rehearsal](https://github.com/Badmunda05/cppgram/actions/runs/52248511988)
+  reproduced the source archive and ran 954 tests with one disabled. The unpacked
+  Debian SDK passed both consumer checks. That run predates the six-source example.
+- The six-source adapter and individual PCM preparation passed on WSL. A live user
+  session restored successfully but the attempt stopped during group or call lookup.
+  Run the [voice probe](../../examples/live_tests/ntgcalls/README.md) before retrying.
+
 ## Outstanding
 
 - Keep [NOTICE](../../NOTICE) and [third-party notices](../../LICENSES/THIRD-PARTY-DEPENDENCIES.md).

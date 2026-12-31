@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <cppgram/group_call.h>
 #include "engine.hpp"
+#include "probe.hpp"
 #include <csignal>
 #include <filesystem>
 #include <fstream>
@@ -19,17 +20,18 @@ std::string required(const char* key) {
 }
 
 int main(int argc, char** argv) {
+    const bool probe = argc == 3 && std::string_view(argv[1]) == "--probe";
     const bool check = argc == 3 && std::string_view(argv[1]) == "--check";
     const bool six = argc == 4 && std::string_view(argv[1]) == "--six";
-    if (!six && !check && (argc != 4 || std::string_view(argv[1]) != "--live")) {
-        std::cerr << "Usage: cppgram_ntgcalls --check input.pcm | --live group_username input.pcm | --six group_username pcm_directory\n";
+    if (!probe && !six && !check && (argc != 4 || std::string_view(argv[1]) != "--live")) {
+        std::cerr << "Usage: cppgram_ntgcalls --probe group_username | --check input.pcm | --live group_username input.pcm | --six group_username pcm_directory\n";
         return 2;
     }
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);
     const char* stage = "read a local stereo s16le PCM file";
     try {
-        const auto input = std::filesystem::canonical(argv[argc-1]);
+        const auto input = probe ? std::filesystem::path{} : std::filesystem::canonical(argv[argc-1]);
         auto track = [&](int n) { return six ? input / (std::to_string(n) + ".pcm") : input; };
         if (six) {
             for (int n = 1; n <= 6; ++n) {
@@ -38,10 +40,10 @@ int main(int argc, char** argv) {
             }
         }
         auto path = track(1);
-        if (!std::filesystem::is_regular_file(path) || !std::ifstream(path, std::ios::binary))
+        if (!probe && (!std::filesystem::is_regular_file(path) || !std::ifstream(path, std::ios::binary)))
             throw std::runtime_error("bad input");
-        auto size = std::filesystem::file_size(path);
-        if (path.extension() != ".pcm" || size == 0 || size % 4) throw std::runtime_error("bad PCM");
+        auto size = probe ? 0 : std::filesystem::file_size(path);
+        if (!probe && (path.extension() != ".pcm" || size == 0 || size % 4)) throw std::runtime_error("bad PCM");
         if (check) {
             stage = "initialize NTgCalls and attach PCM";
             voice_example::Engine engine(-1, path.string());
@@ -63,11 +65,14 @@ int main(int argc, char** argv) {
         cppgram::Client client(options);
         client.connect();
         if (!client.probe_session() || client.get_me().is_bot) throw std::runtime_error("user required");
-        stage = "find an existing active voice chat";
-        auto peer = client.resolve(argv[2]);
-        if (peer.kind == cppgram::PeerKind::User) throw std::runtime_error("group required");
-        auto call = client.find_group_call(peer);
-        if (!call || interrupted) throw std::runtime_error("no call");
+        std::cout << "RESULT assistant_session: PASS - signed-in user" << std::endl;
+        auto call = voice_example::inspect(client, argv[2], probe, stage);
+        if (probe || !call || interrupted) {
+            client.disconnect();
+            if (interrupted) return 130;
+            if (probe) std::cout << "Probe complete. No call joined or audio sent.\n";
+            return call ? 0 : 3;
+        }
         stage = "join voice chat with speaker permission";
         voice_example::Engine engine(call->id, path.string());
         cppgram::GroupCallSession session(client, *call, engine);
@@ -107,6 +112,15 @@ int main(int argc, char** argv) {
         if (interrupted) return 130;
         if (six) std::cout << "RESULT voice_transport: PASS - 6 EOF events, left call. Listener check required.\n";
         return 0;
+    } catch (const cppgram::mtproto::RpcError& e) {
+        std::cerr << "Could not " << stage << " (RPC " << e.code() << ")";
+        const auto& reason = e.rpc_message();
+        for (const char* known : {"USERNAME_INVALID", "USERNAME_NOT_OCCUPIED", "CHANNEL_PRIVATE",
+                                  "CHANNEL_INVALID", "GROUPCALL_INVALID", "GROUPCALL_FORBIDDEN",
+                                  "CHAT_ADMIN_REQUIRED", "USER_NOT_PARTICIPANT", "AUTH_KEY_UNREGISTERED"})
+            if (reason == known) std::cerr << " " << known;
+        std::cerr << ".\n";
+        return 1;
     } catch (...) {
         std::cerr << "Could not " << stage << ".\n";
         return 1;
