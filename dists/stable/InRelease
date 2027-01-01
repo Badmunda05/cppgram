@@ -1,0 +1,31 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Origin: CppGram
+Label: CppGram
+Suite: stable
+Codename: stable
+Architectures: amd64 arm64 aarch64
+Components: main
+Date: Fri, 01 Jan 2027 11:27:17 +0000
+SHA256:
+ d8ec00727843c923df880f2044db72070b8bd9a428bb4ade0ebcaec56bb933eb              737 main/binary-aarch64/Packages
+ 687ade3227a828d747ce2408346432215d13bb8da85a9ea5c6c5541547e01178              821 main/binary-amd64/Packages
+ f642aef1188cae0510c70a274a787b3bdb5fabed5e99bcb42c022b1b326a63cc              821 main/binary-arm64/Packages
+ 066b214f835d4689d423349dbd7405c53f8e2080ec34ad9fdd9b0214d966a480              518 main/binary-aarch64/Packages.gz
+ 4190e7ba7ee84ff7b34be762bcf9bcd0b3969598d13f53d30508c7ef8143dad9              556 main/binary-amd64/Packages.gz
+ db63004bcec9d4b9701b0d706e8684b88216a798de55a05d73309109bd4bd33f              559 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQGzBAEBCAAdFiEE//aNoaKV9teyWGMfMkWrOrhRwIcFAms3jZUACgkQMkWrOrhR
+wIeHGQv+Od1tuqnOgt/1GU9r1hXJHBc/X160/KlsDxVfLwrcRhOQxp0dD7cf5BFN
+e9pXeChjj1kyRT75Z8I6In/1uwZHHdYTcyR38WT1mlo4J40yKsHkgBWgVdCNK4x1
+TxDoBPvBJgTEtWnveTEnWSVXjlCKaJ4H40817328hQp/bMB5i0N1SkoAQMfvteXM
+tA2Ru2fFsqrTtR6BSAiJAq4p1B11hMLfJXViKgkRq5UZCfiuagT8rLk4XTrD8b80
+7jiK5AyG+hOYJKTSiV08RkvY1QuH50jIK3m25GjRb14avvcoj6EKbFsAFF9jDC6K
++WoVZ+VQXpYCQKqm1vKEV9/9hBQQjM7U3xOMhfhsZm8y447k2ZD02aELibzaWCHD
++kskkDnz4GuF0gpe4woYQCbQQupBhw4Q2/+Hr+ln2vELtXN2vd08nDbDFMPqeds6
+aj0FlvqZig8cTpIGpBlf5emSyqVY6OKhNdXB9+dzAm9XzYvySfAKtEyyf/qH71VG
+Zu1TeNtZ
+=pxeM
+-----END PGP SIGNATURE-----

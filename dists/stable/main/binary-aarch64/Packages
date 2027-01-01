@@ -1,0 +1,17 @@
+Package: cppgram
+Version: 2.0.0-1
+Architecture: aarch64
+Maintainer: CppGram maintainers <Badmunda05@users.noreply.github.com>
+Installed-Size: 60392
+Depends: clang, make | ninja, cmake, pkg-config, nlohmann-json, libcurl, libsodium, libsqlite, zlib, mbedtls (>= 3.6), mbedtls (<< 4)
+Filename: pool/main/c/cppgram/cppgram_2.0.0-1_aarch64.deb
+Size: 3873272
+MD5sum: 6024e0d87e1f8d93dd1cbd1a4d3f9839
+SHA1: 9997bc512f0878155c1011ffcb06d5fb859bd681
+SHA256: 7ff96e07d541e31b6e8d919e592949363117775662b5c417c8ba9cd7771779ed
+Section: libdevel
+Priority: optional
+Homepage: https://github.com/Badmunda05/cppgram
+Description: C++20 Telegram Bot API and MTProto development kit
+ Precompiled static libraries, headers and CMake package configuration.
+
