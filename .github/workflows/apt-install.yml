@@ -1,0 +1,32 @@
+name: APT install checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [apt.sh, tools/apt/test.sh, .github/workflows/apt-install.yml]
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: amd64}
+          - {runner: ubuntu-24.04-arm, platform: arm64}
+          - {runner: ubuntu-24.04-arm, platform: termux}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.platform != 'termux'
+        run: bash tools/apt/test.sh
+      - if: matrix.platform == 'termux'
+        run: |
+          docker run --rm -v "$PWD:/input:ro" termux/termux-docker:aarch64 bash -ec '
+            apt-get update
+            apt-get -y -o Dpkg::Options::=--force-confnew upgrade
+            apt-get install -y curl
+            bash /input/tools/apt/test.sh'

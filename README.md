@@ -4,6 +4,32 @@
 
 CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP requests, long polling and webhooks. Use the MTProto client for native sessions, updates and file transfers.
 
+## Install with APT or Termux pkg
+
+CppGram publishes its own signed APT repository. Enable it once per environment on Debian 13, Ubuntu 24.04 (amd64 or arm64), or native ARM64 Termux using APT. Use a current installation with Bash, curl and CA certificates. Run as your normal user. On Linux the script uses sudo when needed.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Badmunda05/cppgram/main/apt.sh -o "$HOME/cppgram-apt.sh"
+# Review the downloaded script before running it.
+bash "$HOME/cppgram-apt.sh"
+```
+
+**Termux**
+
+```bash
+pkg install cppgram
+```
+
+**Ubuntu or Debian**
+
+```bash
+sudo apt install cppgram
+```
+
+Check with `dpkg-query -W cppgram`. The package provides precompiled Bot API and MTProto libraries and CMake discovery. Development dependencies are installed as needed. Skip the manual SDK setup below. The [CMake example](#one-setup-per-user-and-environment) works unchanged. Applications still compile their own code. Media tools and voice engines are separate.
+
+The helper pins the [2.0.0-1 snapshot](https://github.com/Badmunda05/cppgram/tree/apt-2.0.0-1) and verification key checksum. It uses a source-specific key and package preferences. To opt in to a future snapshot, fetch and run the updated helper before upgrading. To remove, use `pkg uninstall cppgram` or `sudo apt remove cppgram`, then `bash "$HOME/cppgram-apt.sh" --remove`. Existing user SDK installations are retained.
+
 ## Install the prebuilt SDK
 
 ### One setup per user and environment
