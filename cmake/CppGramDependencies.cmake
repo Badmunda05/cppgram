@@ -38,7 +38,11 @@ function(cppgram_find_sqlite)
     endif()
     find_package(SQLite3 REQUIRED)
     add_library(CppGram::sqlite3 INTERFACE IMPORTED GLOBAL)
-    target_link_libraries(CppGram::sqlite3 INTERFACE SQLite::SQLite3)
+    if(TARGET SQLite3::SQLite3)
+        target_link_libraries(CppGram::sqlite3 INTERFACE SQLite3::SQLite3)
+    else()
+        target_link_libraries(CppGram::sqlite3 INTERFACE SQLite::SQLite3)
+    endif()
 endfunction()
 
 # Common settings for each component library. Mirrors the settings on the full `cppgram` target.
@@ -77,4 +81,26 @@ function(cppgram_configure_component target)
         )
         target_link_libraries(${target} PRIVATE Ws2_32)
     endif()
+endfunction()
+
+# Some Termux MbedTLS configs reference libeverest.a, which may be
+# missing. We only consume the installed shared crypto library.
+function(cppgram_termux_crypto)
+    if(TARGET MbedTLS::mbedcrypto)
+        return()
+    endif()
+    find_path(CPPGRAM_MBED_INCLUDE mbedtls/build_info.h REQUIRED)
+    find_library(CPPGRAM_MBED_LIBRARY NAMES mbedcrypto REQUIRED)
+    file(STRINGS "${CPPGRAM_MBED_INCLUDE}/mbedtls/build_info.h" _version
+         REGEX "^#define +MBEDTLS_VERSION_STRING +\"[0-9]+\\.[0-9]+")
+    if(NOT _version MATCHES "\"(3\\.[0-9]+\\.[0-9]+)\"")
+        message(FATAL_ERROR "Expected Termux mbedtls 3.x")
+    endif()
+    if("${CMAKE_MATCH_1}" VERSION_LESS "3.6.0")
+        message(FATAL_ERROR "Install Termux mbedtls 3.6.x")
+    endif()
+    add_library(MbedTLS::mbedcrypto UNKNOWN IMPORTED GLOBAL)
+    set_target_properties(MbedTLS::mbedcrypto PROPERTIES
+        IMPORTED_LOCATION "${CPPGRAM_MBED_LIBRARY}"
+        INTERFACE_INCLUDE_DIRECTORIES "${CPPGRAM_MBED_INCLUDE}")
 endfunction()

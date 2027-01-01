@@ -86,7 +86,12 @@ if(CppGram_BUILD_FULL OR CppGram_BUILD_MTPROTO)
     find_dependency(ZLIB)
     # mbedTLS, libsodium and SQLite are private implementation dependencies of the MTProto engine. A static-library consumer
     # still needs their link lines, because CMake propagates private link dependencies of static libraries.
-    find_dependency(MbedTLS 3.6.0 CONFIG)
+    if(DEFINED ENV{PREFIX} AND "$ENV{PREFIX}" MATCHES "/com.termux/")
+        include("${CMAKE_CURRENT_LIST_DIR}/CppGramDependencies.cmake")
+        cppgram_termux_crypto()
+    else()
+        find_dependency(MbedTLS 3.6.0 CONFIG)
+    endif()
     include("${CMAKE_CURRENT_LIST_DIR}/CppGramDependencies.cmake")
     cppgram_find_sodium()
     cppgram_find_sqlite()

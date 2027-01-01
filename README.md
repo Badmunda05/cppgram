@@ -4,6 +4,20 @@
 
 CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP requests, long polling and webhooks. Use the MTProto client for native sessions, updates and file transfers.
 
+## Install the prebuilt SDK
+
+Check [SDK packages](https://github.com/Badmunda05/cppgram/releases/tag/sdk-2.0.0-r1) for your platform. Packages appear after offline consumer tests. Linux x64 and ARM64 target glibc 2.39+ with GCC 13 or newer. The Termux ARM64 package uses Android's libc++ and Bionic.
+
+```bash
+# Ubuntu 24.04 / Debian 13
+sudo apt install build-essential cmake pkg-config curl ca-certificates nlohmann-json3-dev libcurl4-openssl-dev libsodium-dev libsqlite3-dev zlib1g-dev
+# Or in Termux
+# pkg install clang cmake pkg-config curl nlohmann-json libcurl libsodium libsqlite zlib mbedtls
+bash install.sh
+```
+
+In your application, call `find_package(CppGram CONFIG REQUIRED)` and link the appropriate target below. Configure the application with `cmake -S . -B build -DCMAKE_PREFIX_PATH="$HOME/.local/share/cppgram/current"`. The installer downloads a static SDK, checks SHA-256 and platform, and atomically switches `current`. Linux packages include static Mbed TLS. Update with `git pull --ff-only && bash install.sh` and relink your application. Previous SDK directories remain available for rollback. If an asset is missing the installer stops without building from source. The SDK does not provide an Android NTgCalls engine.
+
 | Interface | CMake target | Where to start |
 |---|---|---|
 | Bot API 10.5 | `cppgram::botapi105` | [Echo bot](examples/botapi105/echobot/main.cpp) |

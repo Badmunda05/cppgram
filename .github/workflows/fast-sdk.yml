@@ -1,0 +1,65 @@
+name: Prebuilt CppGram SDK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [install.sh, tools/package-sdk.sh, .github/workflows/fast-sdk.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux-x64}
+          - {runner: ubuntu-24.04-arm, platform: linux-arm64}
+          - {runner: ubuntu-24.04-arm, platform: termux-arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.platform != 'termux-arm64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build nlohmann-json3-dev libcurl4-openssl-dev libsodium-dev libsqlite3-dev zlib1g-dev
+          bash tools/package-sdk.sh out
+      - if: matrix.platform == 'termux-arm64'
+        run: |
+          mkdir out
+          sudo chown 1000:1000 out
+          docker run --rm -v "$PWD:/input:ro" -v "$PWD/out:/output" termux/termux-docker:aarch64 bash -ec '
+            apt-get update
+            apt-get -y -o Dpkg::Options::=--force-confnew upgrade
+            apt-get install -y clang cmake ninja python pkg-config nlohmann-json libcurl libsodium libsqlite mbedtls zlib curl tar gzip coreutils
+            cp -R /input "$HOME/project"
+            cd "$HOME/project"
+            bash tools/package-sdk.sh /output'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.platform }}
+          path: out/cppgram-${{ matrix.platform }}.tar.gz*
+          if-no-files-found: error
+  publish:
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.repository == 'Badmunda05/cppgram'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdk-*
+          merge-multiple: true
+          path: out
+      - working-directory: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c -- *.sha256
+          tag=sdk-2.0.0-r1
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "CppGram 2.0.0 prebuilt SDK r1" --notes "Only targets that passed both consumer checks are attached. Run bash install.sh from this tag." cppgram-*.tar.gz*
