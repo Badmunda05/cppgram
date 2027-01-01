@@ -6,6 +6,32 @@ CppGram is a C++20 library for Telegram. Use the Bot API client for HTTP request
 
 ## Install the prebuilt SDK
 
+### One setup per user and environment
+
+Run these commands once on Ubuntu 24.04, Debian 13 or ARM64 Termux. The first downloads a standalone installer. Review it before running it. Use `--deps` to install the development tools and libraries with apt or pkg. Omit that flag if they are already installed.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Badmunda05/cppgram/main/setup.sh -o "$HOME/cppgram-setup.sh"
+bash "$HOME/cppgram-setup.sh" --deps
+```
+
+Each new CMake project can then link the SDK directly. No setup script belongs in the application repository.
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(mybot LANGUAGES CXX)
+find_package(CppGram CONFIG REQUIRED)
+add_executable(mybot main.cpp)
+target_compile_features(mybot PRIVATE cxx_std_20)
+target_link_libraries(mybot PRIVATE cppgram::bot)
+```
+
+Use `cppgram::cppgram` for MTProto, or link both targets when needed. Build with `cmake -S . -B build && cmake --build build`. Only your application compiles. See [a minimal offline example](examples/installed/main.cpp).
+
+The installer registers both package spellings in the current user's CMake registry without changing shell profiles. Run `bash "$HOME/cppgram-setup.sh" --unregister` to remove discovery entries and retain the files. For an update, download the current installer again, rerun it and relink the application. Termux, a Debian PRoot environment, and a new hosting container each have separate SDK installations. For ephemeral CI or containers that disable the registry, use the explicit prefix below. Bot-specific assets, FFmpeg and voice engines are separate.
+
+### Manual setup with an explicit prefix
+
 Check [SDK packages](https://github.com/Badmunda05/cppgram/releases/tag/sdk-2.0.0-r1) for your platform. Packages appear after offline consumer tests. Linux x64 and ARM64 target glibc 2.39+ with GCC 13 or newer. The Termux ARM64 package uses Android's libc++ and Bionic.
 
 ```bash

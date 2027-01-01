@@ -1,0 +1,28 @@
+name: SDK discovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [setup.sh, tools/check-setup.sh, .github/workflows/sdk-setup.yml]
+permissions:
+  contents: read
+jobs:
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: runner.arch == 'X64'
+        run: bash tools/check-setup.sh
+      - if: runner.arch == 'ARM64'
+        run: |
+          docker run --rm -v "$PWD:/input:ro" termux/termux-docker:aarch64 bash -ec '
+            apt-get update
+            apt-get -y -o Dpkg::Options::=--force-confnew upgrade
+            bash /input/tools/check-setup.sh'
