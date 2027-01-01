@@ -1,0 +1,34 @@
+name: CppGram APT snapshot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/apt/build.sh, .github/workflows/apt-snapshot.yml]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'Badmunda05/cppgram' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and sign snapshot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev gnupg
+          bash tools/apt/build.sh "$RUNNER_TEMP/packages"
+      - name: Publish only the public index, packages and verification key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/packages"
+          git init -b apt-2.0.0-1
+          git add cppgram.gpg dists pool
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "CppGram SDK 2.0.0-1 for Debian, Ubuntu and Termux"
+          gh auth setup-git
+          git push "https://github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/apt-2.0.0-1
